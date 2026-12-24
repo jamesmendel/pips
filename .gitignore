@@ -1,0 +1,10 @@
+node_modules/
+dist/
+dist-*/
+photos/
+test-results/
+playwright-report/
+.vitest-attachments/
+__screenshots__/
+.superpowers/
+*.local
