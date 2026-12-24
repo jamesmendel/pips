@@ -11,6 +11,8 @@ export default defineConfig({
           include: ['src/**/*.test.ts', 'tests/**/*.test.ts', 'tools/**/*.test.ts'],
           exclude: ['**/*.browser.test.ts', 'node_modules/**'],
           testTimeout: 60_000,
+          // OpenCV's module is a Promise, which Vitest's default-import wrapper breaks.
+          deps: { interopDefault: false },
         },
       },
       {
