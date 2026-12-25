@@ -4,6 +4,8 @@ Keeps score in Mexican Train. At the end of a round, the scorekeeper photographs
 each player's leftover tiles; the app reads them, shows what it saw, and adds
 the total once it has been checked.
 
+**Use it: https://jamesmendel.com/pips/**
+
 It is a set of static files. Photos never leave the phone, the game is stored in
 the browser, and it works offline after the first visit (about 4 MB to download).
 
@@ -21,6 +23,11 @@ npm run dev
 
 `npm run build` writes the finished app to `dist/`. Any static host can serve
 that folder. Phones only allow camera access over HTTPS.
+
+`npm run phone` serves it over HTTPS to phones on the same Wi-Fi, with a certificate
+made on your computer (the phone will warn about it).
+
+Every push to `main` is tested, built and published by `.github/workflows/publish.yml`.
 
 ## Test it
 

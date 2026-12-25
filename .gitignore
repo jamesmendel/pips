@@ -10,3 +10,6 @@ __screenshots__/
 .superpowers/
 *.local
 .cert/
+
+# The maker's product photo: not ours to publish.
+reference/

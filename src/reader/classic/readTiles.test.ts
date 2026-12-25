@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import sharp from 'sharp';
 import { beforeAll, expect, test } from 'vitest';
 import { renderScene } from '../../../tests/support/render';
@@ -101,8 +102,9 @@ test('copes with blur, dim yellow light, tilt and noise together', async () => {
  * The product shot breaks the one-plane rule: some tiles stand in racks, others
  * lie flat. The rack tiles face the camera, so nearly all of their upper halves
  * should still be found, and none may be wrong. Positions are the dividers of the fully visible upper halves.
+ * The photo is the maker's, so it is not in the repository; without it, this is skipped.
  */
-test('reads the real rack tiles in the reference photo', async () => {
+test.skipIf(!existsSync('reference/train_set.jpg'))('reads the real rack tiles in the reference photo', async () => {
   const { data, info } = await sharp('reference/train_set.jpg').ensureAlpha().raw().toBuffer({ resolveWithObject: true });
   const found = readTiles(cv, { data: new Uint8ClampedArray(data), width: info.width, height: info.height });
   const upper: [x: number, y: number, value: number][] = [
