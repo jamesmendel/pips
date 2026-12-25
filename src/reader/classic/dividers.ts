@@ -65,6 +65,8 @@ export function findCandidates(cv: CV, img: RgbaImage): Divider[] {
   const found: Divider[] = [];
   try {
     cv.cvtColor(src, grey, cv.COLOR_RGBA2GRAY);
+    // Smooth out sensor noise, which otherwise frays the edges of the bar.
+    cv.GaussianBlur(grey, grey, new cv.Size(5, 5), 0);
     const block = (Math.round(Math.max(img.width, img.height) / 24) | 1) + 2;
     cv.adaptiveThreshold(grey, dark, 255, cv.ADAPTIVE_THRESH_MEAN_C, cv.THRESH_BINARY_INV, block, 25);
     cv.findContours(dark, contours, hierarchy, cv.RETR_LIST, cv.CHAIN_APPROX_NONE);

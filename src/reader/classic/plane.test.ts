@@ -1,5 +1,6 @@
 import { beforeAll, expect, test } from 'vitest';
-import { randomScene, renderScene, tileTruth, type Scene } from '../../../tests/support/scene';
+import { renderScene } from '../../../tests/support/render';
+import { randomScene, tileTruth, type Scene } from '../../../tests/support/scene';
 import type { Point } from '../types';
 import { loadCv, type CV } from './cv';
 import { agreeOnDivider, findCandidates, type Divider } from './dividers';
@@ -72,4 +73,17 @@ test('recovers camera tilt', async () => {
       expect(Math.min(error(0), error(2)) / scene.unit).toBeLessThan(0.06);
     }
   }
+});
+
+test('gives up on one plane when the dividers disagree', () => {
+  const mixed = spread.map((d, i) => ({ ...d, length: i % 2 ? 80 : 105 }));
+  const plane = fitPlane(mixed, 1600, 1200);
+  expect(plane.toFlat({ x: 50, y: 60 })).toEqual({ x: 50, y: 60 });
+  // Each tile then takes its size from its own divider.
+  const width = (d: Divider) => {
+    const { corners } = predictTile(d, plane);
+    return distance(corners[0], corners[1]);
+  };
+  expect(width(mixed[0])).toBeCloseTo(105 * GEOMETRY.tileWidth);
+  expect(width(mixed[1])).toBeCloseTo(80 * GEOMETRY.tileWidth);
 });

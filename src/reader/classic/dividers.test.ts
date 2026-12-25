@@ -1,5 +1,6 @@
 import { beforeAll, expect, test } from 'vitest';
-import { randomScene, renderScene, tileTruth, type Scene } from '../../../tests/support/scene';
+import { renderScene } from '../../../tests/support/render';
+import { randomScene, tileTruth, type Scene } from '../../../tests/support/scene';
 import type { Tile } from '../../game/rules';
 import { loadCv, type CV } from './cv';
 import { agreeOnDivider, findCandidates, type Divider } from './dividers';

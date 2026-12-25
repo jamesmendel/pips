@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 import { GEOMETRY, layoutFor, type RgbaImage } from '../../src/reader/classic/geometry';
-import { randomScene, renderScene, tileTruth, type Scene } from './scene';
+import { renderScene } from './render';
+import { randomScene, tileTruth, type Scene } from './scene';
 
 const VALUES = Array.from({ length: 13 }, (_, i) => i);
 const at = (img: RgbaImage, x: number, y: number) => {

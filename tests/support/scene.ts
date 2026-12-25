@@ -1,7 +1,5 @@
-import sharp from 'sharp';
 import type { Tile } from '../../src/game/rules';
-import { loadCv } from '../../src/reader/classic/cv';
-import { GEOMETRY, layoutFor, type RgbaImage } from '../../src/reader/classic/geometry';
+import { GEOMETRY, layoutFor } from '../../src/reader/classic/geometry';
 import type { Point } from '../../src/reader/types';
 
 export interface SceneTile {
@@ -48,7 +46,7 @@ const PIP_COLOURS: Record<number, string> = {
   7: '#1f2740', 8: '#10301c', 9: '#221a45', 10: '#f07a1c', 11: '#0a0a0c', 12: '#70787a',
 };
 
-function random(seed: number): () => number {
+export function random(seed: number): () => number {
   let a = seed >>> 0;
   return () => {
     a = (a + 0x6d2b79f5) >>> 0;
@@ -65,7 +63,7 @@ const rotate = (x: number, y: number, degrees: number): Point => {
 };
 
 /** A camera leaning back by this angle, as a 3x3 matrix in row order. */
-function tiltMatrix({ width, height, tiltDegrees = 0 }: Scene): number[] {
+export function tiltMatrix({ width, height, tiltDegrees = 0 }: Scene): number[] {
   const a = (tiltDegrees * Math.PI) / 180;
   const f = 1.2 * Math.max(width, height);
   const [cx, cy, s, c] = [width / 2, height / 2, Math.sin(a), Math.cos(a)];
@@ -147,40 +145,16 @@ function strayBarsSvg(scene: Scene, next: () => number): string {
   return bars.join('');
 }
 
-export async function renderScene(scene: Scene): Promise<RgbaImage> {
+/** The scene as an SVG drawing, before the camera's tilt, blur, colour and noise. */
+export function sceneSvg(scene: Scene): string {
   const { width, height } = scene;
   const next = random(scene.seed ?? 1);
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">
     <defs><linearGradient id="dim" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="${scene.lightFalloff ?? 0}"/>
     </linearGradient></defs>
     ${surfaceSvg(scene, next)}${strayBarsSvg(scene, next)}${scene.tiles.map((t) => tileSvg(t, scene)).join('')}
     <rect width="${width}" height="${height}" fill="url(#dim)"/></svg>`;
-  let data = await sharp(Buffer.from(svg)).ensureAlpha().raw().toBuffer();
-
-  if (scene.tiltDegrees) {
-    const { cv } = await loadCv();
-    const src = cv.matFromArray(height, width, cv.CV_8UC4, data as unknown as number[]);
-    const dst = new cv.Mat();
-    const m = cv.matFromArray(3, 3, cv.CV_64F, tiltMatrix(scene));
-    cv.warpPerspective(src, dst, m, new cv.Size(width, height), cv.INTER_LINEAR, cv.BORDER_REPLICATE, new cv.Scalar());
-    data = Buffer.from(dst.data);
-    for (const mat of [src, dst, m]) mat.delete();
-  }
-  if (scene.blur) {
-    data = await sharp(data, { raw: { width, height, channels: 4 } }).blur(scene.blur).raw().toBuffer();
-  }
-
-  const warmth = scene.warmth ?? 0;
-  const gain = [1, 1 - 0.25 * warmth, 1 - 0.6 * warmth];
-  const noise = scene.noise ?? 3;
-  const out = new Uint8ClampedArray(data.length);
-  for (let i = 0; i < data.length; i += 4) {
-    const n = noise ? (next() + next() + next() - 1.5) * 2 * noise : 0;
-    for (let c = 0; c < 3; c++) out[i + c] = data[i + c] * gain[c] + n;
-    out[i + 3] = 255;
-  }
-  return { data: out, width, height };
 }
 
 /** Loose tiles at random angles, without overlaps. The same seed gives the same scene. */

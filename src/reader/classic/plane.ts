@@ -8,6 +8,8 @@ export interface Plane {
   toPhoto(p: Point): Point;
   /** Divider length in the flat view. */
   unit: number;
+  /** False when there was too little agreement to correct for tilt. */
+  corrected: boolean;
 }
 
 export interface TilePose {
@@ -21,6 +23,10 @@ const MIN_DIVIDERS = 6;
 const MIN_SPREAD = 0.25;
 /** Pulls the correction towards none unless the dividers clearly ask for it. */
 const PENALTY = 3e-4;
+/** If lengths still vary by more than this after correction, the tiles are not on one plane. */
+const MAX_VARIATION = 0.04;
+/** Leaning the camera by 30 degrees needs about 0.45 of either; more is not a real viewpoint. */
+const MAX_CORRECTION = 0.5;
 
 type Matrix = number[];
 
@@ -61,7 +67,7 @@ const correction = ([p, q, shear, stretch]: number[]): Matrix => [
  * view of the table is the one that makes them all the same length.
  */
 export function fitPlane(dividers: Divider[], width: number, height: number): Plane {
-  const flat: Plane = { toFlat: (p) => p, toPhoto: (p) => p, unit: median(dividers.map((d) => d.length)) };
+  const flat: Plane = { toFlat: (p) => p, toPhoto: (p) => p, unit: median(dividers.map((d) => d.length)), corrected: false };
   if (dividers.length < MIN_DIVIDERS) return flat;
   const xs = dividers.map((d) => d.centre.x);
   const ys = dividers.map((d) => d.centre.y);
@@ -77,19 +83,24 @@ export function fitPlane(dividers: Divider[], width: number, height: number): Pl
       const [fa, fb] = [apply(m, a), apply(m, b)];
       return Math.hypot(fa.x - fb.x, fa.y - fb.y);
     });
-  const cost = (params: number[]) => {
-    const logs = lengths(correction(params)).map(Math.log);
+  const variance = (m: Matrix) => {
+    const logs = lengths(m).map(Math.log);
     const mean = logs.reduce((s, v) => s + v, 0) / logs.length;
-    const variance = logs.reduce((s, v) => s + (v - mean) ** 2, 0) / logs.length;
-    return variance + PENALTY * params.reduce((s, v) => s + v * v, 0);
+    return logs.reduce((s, v) => s + (v - mean) ** 2, 0) / logs.length;
   };
+  const cost = (params: number[]) =>
+    variance(correction(params)) + PENALTY * params.reduce((s, v) => s + v * v, 0);
 
-  const m = correction(minimise(cost, [0, 0, 0, 0], 0.1));
+  const params = minimise(cost, [0, 0, 0, 0], 0.1);
+  if (params.some((v) => Math.abs(v) > MAX_CORRECTION)) return flat;
+  const m = correction(params);
+  if (!(Math.sqrt(variance(m)) < MAX_VARIATION)) return flat;
   const back = invert(m);
   return {
     toFlat: (p) => outward(apply(m, inward(p))),
     toPhoto: (p) => outward(apply(back, inward(p))),
     unit: median(lengths(m)) * scale,
+    corrected: true,
   };
 }
 
@@ -135,10 +146,12 @@ export function predictTile(divider: Divider, plane: Plane): TilePose {
   const centre = plane.toFlat(divider.centre);
   const long = Math.hypot(b.x - a.x, b.y - a.y);
   const [c, s] = [(b.x - a.x) / long, (b.y - a.y) / long];
+  // Without a correction, nearby tiles look bigger; the tile's own divider says by how much.
+  const unit = plane.corrected ? plane.unit : long;
   const at = (u: number, v: number) =>
     plane.toPhoto({
-      x: centre.x + plane.unit * (u * c - v * s),
-      y: centre.y + plane.unit * (u * s + v * c),
+      x: centre.x + unit * (u * c - v * s),
+      y: centre.y + unit * (u * s + v * c),
     });
   const [w, l] = [GEOMETRY.tileWidth / 2, GEOMETRY.tileLength / 2];
   return {

@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
-import { renderScene, type Scene } from '../../../tests/support/scene';
+import { renderScene } from '../../../tests/support/render';
+import { type Scene } from '../../../tests/support/scene';
 import { toLab } from './colour';
 import type { Divider } from './dividers';
 import type { RgbaImage } from './geometry';

@@ -72,7 +72,7 @@ const isInside = (x: number, y: number) =>
 const INSIDE = Uint8Array.from({ length: SIZE * SIZE }, (_, i) => (isInside(i % SIZE, Math.floor(i / SIZE)) ? 1 : 0));
 
 const quantile = (values: number[], q: number) => {
-  const s = Float64Array.from(values).sort();
+  const s = new Float64Array(values).sort();
   return s.length ? s[Math.min(s.length - 1, Math.floor(q * s.length))] : 0;
 };
 const discArea = (r: number) => Math.PI * (r * SCALE) ** 2;
@@ -80,10 +80,12 @@ const discArea = (r: number) => Math.PI * (r * SCALE) ** 2;
 export function readHalf(patch: RgbaImage, dividerLab: Lab): HalfResult {
   const { labs, faceLightness } = relativeToFace(patch);
   const face: Lab = [95, 0, 0];
-  const distances = labs.map((l) => labDistance(l, face));
+  const distances: number[] = [];
+  for (let i = 0; i < labs.length; i++) distances.push(INSIDE[i] ? labDistance(labs[i], face) : 0);
   const strongest = quantile(distances.filter((_, i) => INSIDE[i]), 0.97);
   const threshold = Math.max(LIMITS.minContrast, strongest / 2);
-  const mask = Uint8Array.from(distances, (d, i) => (INSIDE[i] && d > threshold ? 1 : 0));
+  const mask = new Uint8Array(distances.length);
+  for (let i = 0; i < mask.length; i++) if (distances[i] > threshold) mask[i] = 1;
   fillGlints(mask);
   dropSlivers(mask);
 
@@ -114,13 +116,15 @@ function relativeToFace({ data }: RgbaImage): { labs: Lab[]; faceLightness: numb
       for (let c = 0; c < 3; c++) channels[c].push(data[i * 4 + c]);
   const [r, g, b] = channels.map((v) => Math.max(1, quantile(v, 0.5)));
   const white = 240;
-  const labs = Array.from({ length: SIZE * SIZE }, (_, i) =>
-    toLab(
-      Math.min(255, (data[i * 4] / r) * white),
-      Math.min(255, (data[i * 4 + 1] / g) * white),
-      Math.min(255, (data[i * 4 + 2] / b) * white),
-    ),
-  );
+  const labs: Lab[] = [];
+  for (let i = 0; i < data.length; i += 4)
+    labs.push(
+      toLab(
+        Math.min(255, (data[i] / r) * white),
+        Math.min(255, (data[i + 1] / g) * white),
+        Math.min(255, (data[i + 2] / b) * white),
+      ),
+    );
   return { labs, faceLightness: Math.max(1, toLab(r, g, b)[0]) };
 }
 
@@ -198,8 +202,14 @@ const discOffsets = (r: number) => {
     for (let x = -Math.ceil(r); x <= r; x++) if (x * x + y * y <= r * r) offsets.push([x, y]);
   return offsets;
 };
+/** Half-width of each row of a disc, from top to bottom. */
+const discRows = (r: number) =>
+  Array.from({ length: 2 * Math.floor(r) + 1 }, (_, i) => Math.floor(Math.sqrt(r * r - (i - Math.floor(r)) ** 2)));
 const DISCS = new Map(
-  [GEOMETRY.pipRadius, GEOMETRY.smallPipRadius].map((r) => [r, discOffsets(r * SCALE)] as const),
+  [GEOMETRY.pipRadius, GEOMETRY.smallPipRadius].map((r) => {
+    const rows = discRows(r * SCALE);
+    return [r, { rows, area: rows.reduce((s, w) => s + 2 * w + 1, 0) }] as const;
+  }),
 );
 
 /** Overlap (intersection over union) of the pips seen with every known layout. */
@@ -208,15 +218,22 @@ function matchLayouts(mask: Uint8Array): Match {
   const halfPip = discArea(GEOMETRY.smallPipRadius) / 2;
   if (total < halfPip) return { value: 0, overlap: 1, lead: total < halfPip / 2 ? 1 : 0, pips: [] };
 
-  const cache = new Map<string, number>();
+  // Running totals along each row, so that a row of a disc costs one subtraction.
+  const running = new Int32Array(SIZE * (SIZE + 1));
+  for (let y = 0; y < SIZE; y++)
+    for (let x = 0; x < SIZE; x++) running[y * (SIZE + 1) + x + 1] = running[y * (SIZE + 1) + x] + mask[y * SIZE + x];
+  const cache = new Map<number, number>();
   const covered = (x: number, y: number, r: number) => {
-    const key = `${x},${y},${r}`;
+    const key = (y * SIZE + x) * 2 + (r === GEOMETRY.pipRadius ? 1 : 0);
     let n = cache.get(key);
     if (n === undefined) {
       n = 0;
-      for (const [dx, dy] of DISCS.get(r)!) {
-        const [px, py] = [x + dx, y + dy];
-        if (px >= 0 && py >= 0 && px < SIZE && py < SIZE) n += mask[py * SIZE + px];
+      const { rows } = DISCS.get(r)!;
+      const top = y - (rows.length >> 1);
+      for (let i = 0; i < rows.length; i++) {
+        const row = (top + i) * (SIZE + 1);
+        if (top + i < 0 || top + i >= SIZE) continue;
+        n += running[row + Math.min(SIZE, x + rows[i] + 1)] - running[row + Math.max(0, x - rows[i])];
       }
       cache.set(key, n);
     }
@@ -235,7 +252,7 @@ function matchLayouts(mask: Uint8Array): Match {
             r,
           }));
           const shared = pips.reduce((s, p) => s + covered(p.x, p.y, p.r), 0);
-          const area = pips.reduce((s, p) => s + DISCS.get(p.r)!.length, 0);
+          const area = pips.reduce((s, p) => s + DISCS.get(p.r)!.area, 0);
           const overlap = shared / (total + area - shared);
           if (overlap > best.overlap) best = { value, overlap, pips };
         }
@@ -250,7 +267,7 @@ function bareFace(mask: Uint8Array, pips: Match['pips']): number {
   for (let i = 0; i < mask.length; i++) {
     if (!INSIDE[i]) continue;
     const [x, y] = [i % SIZE, Math.floor(i / SIZE)];
-    if (pips.some((p) => Math.hypot(p.x - x, p.y - y) < p.r * SCALE + 4)) continue;
+    if (pips.some((p) => (p.x - x) ** 2 + (p.y - y) ** 2 < (p.r * SCALE + 4) ** 2)) continue;
     all++;
     if (!mask[i]) bare++;
   }
@@ -268,12 +285,11 @@ function pipColour(labs: Lab[], mask: Uint8Array, pips: Match['pips']): Lab | nu
   return [0, 1, 2].map((c) => quantile(picked.map((l) => l[c]), 0.5)) as Lab;
 }
 
-const VIVID: ColourClass[] = ['blue', 'yellow', 'orange'];
+const VIVID: ColourClass[] = ['yellow', 'orange'];
 
-/** Only the vivid colours are told apart by hue; the rest are too alike in poor light. */
+/** Only these are told apart by hue. The real set's blue is nearly as dark as its navy. */
 function vividClass([l, a, b]: Lab): ColourClass | null {
   if (l > 40 && b > 35) return Math.atan2(b, a) > (70 * Math.PI) / 180 ? 'yellow' : 'orange';
-  if (l > 38 && b < -15) return 'blue';
   return null;
 }
 
