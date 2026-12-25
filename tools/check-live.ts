@@ -34,6 +34,8 @@ for (const [name, engine, device] of [
   try {
     const context = await browser.newContext(device);
     const page = await context.newPage();
+    // tsx wraps named functions in this helper, which the page doesn't have.
+    await page.addInitScript('globalThis.__name = (f) => f');
     await page.goto(address);
     await page.getByLabel('Player 1', { exact: true }).fill('Ana');
     await page.getByLabel('Player 2', { exact: true }).fill('Ben');
