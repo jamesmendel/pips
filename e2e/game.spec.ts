@@ -91,6 +91,7 @@ test('can end early, and ties share the win', async ({ page }) => {
   await typeScore(page, 'Ben', 9);
   await page.getByRole('button', { name: 'Scores' }).click();
   await page.getByRole('button', { name: 'End game' }).click();
+  await page.waitForTimeout(450); // The answer appears under the same finger, where a faster tap is ignored.
   await page.getByRole('button', { name: 'End it now' }).click();
   await expect(page.getByRole('heading', { name: 'Ana and Ben tie' })).toBeVisible();
 });

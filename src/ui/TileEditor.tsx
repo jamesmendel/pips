@@ -3,6 +3,7 @@ import type { Tile } from '../game/rules';
 import type { ReviewReason } from '../reader/types';
 import type { CheckTile } from './Check';
 import { Domino } from './Domino';
+import { Icon } from './Icon';
 
 const REASONS: Record<ReviewReason, string> = {
   'unclear-count': 'The number of pips is unclear.',
@@ -66,11 +67,11 @@ function Editor({ tile, photo, place, onSave, onRemove, onStep, onClose }: Props
     <>
       {place && place.of > 1 && (
         <div class="editor-steps">
-          <button type="button" aria-label="Previous tile" disabled={!canStep(-1)} onClick={() => step(-1)}>‹</button>
+          <button type="button" aria-label="Previous tile" disabled={!canStep(-1)} onClick={() => step(-1)}><Icon name="left" /></button>
           <p aria-live="polite">
             {place.marked ? `${place.at + 1} of ${place.of} to check` : `Tile ${place.at + 1} of ${place.of}`}
           </p>
-          <button type="button" aria-label="Next tile" disabled={!canStep(1)} onClick={() => step(1)}>›</button>
+          <button type="button" aria-label="Next tile" disabled={!canStep(1)} onClick={() => step(1)}><Icon name="right" /></button>
         </div>
       )}
       <div class="editor-views">
@@ -83,7 +84,7 @@ function Editor({ tile, photo, place, onSave, onRemove, onStep, onClose }: Props
       <button ref={accept} type="button" class="button main" autofocus onClick={() => onSave([a, b])}>
         {!tile ? `Add ${a} and ${b}` : changed ? 'Save tile' : 'Looks right'}
       </button>
-      <div class="editor-more">
+      <div class="sheet-links">
         {tile && <button type="button" onClick={onRemove}>Remove tile</button>}
         <button type="button" onClick={onClose}>{tile ? 'Close' : 'Cancel'}</button>
       </div>

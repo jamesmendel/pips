@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { duplicateTiles, pointsFor, type Game, type Score, type Tile } from '../game/rules';
 import type { DetectedTile, Point, ReviewReason } from '../reader/types';
 import { Domino } from './Domino';
+import { Icon } from './Icon';
 import { TileEditor } from './TileEditor';
 
 export type CheckTile = {
@@ -67,22 +68,37 @@ export function Check({ game, round, player, photo, initial, onSave, onRetake, o
   };
 
   return (
-    <main class="screen">
+    <main class="screen check">
       <h1>{`${game.players[player]}'s tiles, round ${round + 1}`}</h1>
-      {photo && <Photo photo={photo} tiles={tiles} onPick={(i) => open(tiles[i].id)} />}
 
-      {unchecked > 0 && (
-        <button type="button" class="button main" onClick={() => open(tiles.find((t) => !t.checked)!.id)}>
-          {unchecked === 1 ? 'Check the marked tile' : `Check ${unchecked} marked tiles`}
-        </button>
-      )}
-      {tiles.length === 0 ? (
-        <section class="sheet">
-          <h2>No tiles found</h2>
-          <p>Try again from straight above, closer and in better light. You can also add tiles by hand or type the score.</p>
-          <button type="button" class="button quiet" onClick={onType}>Type score</button>
-        </section>
-      ) : (
+      <section class="evidence">
+        {photo && <Photo photo={photo} tiles={tiles} onPick={(i) => open(tiles[i].id)} />}
+        <div class="evidence-foot">
+          {tiles.length > 0 && <p>{`${tiles.length} tile${tiles.length > 1 ? 's' : ''}${photo ? ' found' : ''}`}</p>}
+          <button type="button" class="button on-felt" onClick={onRetake}>Retake</button>
+        </div>
+      </section>
+
+      <section class="reading-list">
+        {unchecked > 0 && (
+          <button type="button" class="button main" onClick={() => open(tiles.find((t) => !t.checked)!.id)}>
+            {unchecked === 1 ? 'Check the marked tile' : `Check ${unchecked} marked tiles`}
+          </button>
+        )}
+        {tiles.length === 0 && (
+          <div class="sheet">
+            <h2>No tiles found</h2>
+            <p>Try again from straight above, closer and in better light. You can also add tiles by hand or type the score.</p>
+            <button type="button" class="button quiet" onClick={onType}>Type score</button>
+          </div>
+        )}
+        {duplicates.map(({ tile: [a, b], where }, i) => (
+          <p class="notice" key={i}>
+            {where === 'this-scan'
+              ? `${a} and ${b} appears twice, but a set has only one.`
+              : `${a} and ${b} is already in ${game.players[where]}'s hand this round.`}
+          </p>
+        ))}
         <ul class="hand">
           {tiles.map((t) => (
             <li key={t.id}>
@@ -93,32 +109,30 @@ export function Check({ game, round, player, photo, initial, onSave, onRetake, o
                 onClick={() => open(t.id)}
               >
                 <Domino tile={t.tile} />
-                <span>{t.checked ? '' : '! '}{t.tile[0]} + {t.tile[1]}</span>
+                <span>
+                  {!t.checked && <Icon name="warning" />}
+                  {t.tile[0]} + {t.tile[1]}
+                </span>
               </button>
             </li>
           ))}
+          <li>
+            <button type="button" class="add" onClick={() => setAdding(true)}>Add tile</button>
+          </li>
         </ul>
-      )}
+      </section>
 
-      {duplicates.map(({ tile: [a, b], where }, i) => (
-        <p class="notice" key={i}>
-          {where === 'this-scan'
-            ? `${a} and ${b} appears twice, but a set has only one.`
-            : `${a} and ${b} is already in ${game.players[where]}'s hand this round.`}
-        </p>
-      ))}
-
-      <div class="save-bar">
-        {tiles.length > 0 && (
-          <button type="button" class={`button ${unchecked ? 'on-felt' : 'main'}`} onClick={() => onSave({ kind: 'tiles', tiles: values })}>
+      {tiles.length > 0 && (
+        <div class="save-bar">
+          <button
+            type="button"
+            class={`button ${unchecked ? 'on-felt' : 'main'}`}
+            onClick={() => onSave({ kind: 'tiles', tiles: values })}
+          >
             {`Save ${total}${unchecked ? ` (${unchecked} unchecked)` : ''}`}
           </button>
-        )}
-        <div class="pair">
-          <button type="button" class="button on-felt" onClick={onRetake}>Retake</button>
-          <button type="button" class="button on-felt" onClick={() => setAdding(true)}>Add tile</button>
         </div>
-      </div>
+      )}
 
       {adding && (
         <TileEditor
@@ -182,7 +196,9 @@ function Photo({ photo, tiles, onPick }: { photo: ImageBitmap; tiles: CheckTile[
           const sideways = Math.abs(first.x - second.x) > Math.abs(first.y - second.y);
           const inOrder = sideways ? first.x < second.x : first.y < second.y;
           const [a, b] = inOrder ? tile : [tile[1], tile[0]];
-          const label = `${checked ? '' : '! '}${a}|${b}`;
+          const label = `${a}|${b}`;
+          const mark = checked ? 0 : size * 0.42; // Room for the warning sign.
+          const width = size * (0.26 * label.length + 0.2) + mark;
           const middle = centre(corners);
           const points = corners.map((c) => `${c.x},${c.y}`).join(' ');
           return (
@@ -190,13 +206,16 @@ function Photo({ photo, tiles, onPick }: { photo: ImageBitmap; tiles: CheckTile[
               <polygon points={points} class="casing" stroke-width={size * 0.12} />
               <polygon points={points} class="outline" stroke-width={size * 0.06} stroke-dasharray={checked ? undefined : `${size * 0.16} ${size * 0.1}`} />
               <rect
-                x={middle.x - size * (0.13 * label.length + 0.1)}
+                x={middle.x - width / 2}
                 y={middle.y - size * 0.25}
-                width={size * (0.26 * label.length + 0.2)}
+                width={width}
                 height={size * 0.5}
                 rx={size * 0.1}
               />
-              <text x={middle.x} y={middle.y} font-size={size * 0.42}>{label}</text>
+              {!checked && (
+                <Icon name="warning" x={middle.x - width / 2 + size * 0.1} y={middle.y - size * 0.19} width={size * 0.38} height={size * 0.38} />
+              )}
+              <text x={middle.x + mark / 2} y={middle.y} font-size={size * 0.42}>{label}</text>
             </g>
           );
         })}

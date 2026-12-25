@@ -24,7 +24,9 @@ for (const players of [2, 4, 5, 6])
 test('a double tap on a tile opens it without changing a number', async ({ page }) => {
   await startGame(page);
   await scanFor(page, 'Ana');
-  const box = (await page.getByRole('button', { name: 'Tile 7 and 4' }).boundingBox())!;
+  const tile = page.getByRole('button', { name: 'Tile 7 and 4' });
+  await tile.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  const box = (await tile.boundingBox())!;
   await doubleTap(page, box.x + box.width / 2, box.y + 10);
   await expect(page.getByRole('button', { name: 'Looks right' })).toBeVisible();
 });

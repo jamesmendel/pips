@@ -7,7 +7,7 @@ function defaultTiles(width: number, height: number, markAll: boolean): Detected
   const pairs: [HalfReading, HalfReading][] = [
     [half(7), half(4)],
     [half(12), half(3)],
-    [half(10, ['unclear-count']), half(6)],
+    [half(10, markAll ? ['unclear-count', 'unknown-layout', 'partly-hidden'] : ['unclear-count']), half(6)],
   ];
   const w = Math.min(width * 0.2, height * 0.4);
   return pairs.map((halves, i) => {

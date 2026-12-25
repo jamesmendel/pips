@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { MAX_PLAYERS, MIN_PLAYERS, newGame, type DoubleBlank, type Game } from '../game/rules';
 import { Confirm } from './Confirm';
 import { Domino } from './Domino';
+import { Icon } from './Icon';
 import { listNames } from './words';
 
 interface Props {
@@ -62,30 +63,32 @@ export function Setup({ saved, unreadable, onStart, onResume }: Props) {
 
       <form ref={form} class="sheet" onSubmit={start} noValidate>
         <h2>{saved ? 'Start a new game' : 'Who is playing?'}</h2>
-        {names.map((name, i) => (
-          <div class="name-row" key={i}>
-            <label class="visually-hidden" for={`player-${i}`}>{`Player ${i + 1}`}</label>
-            <input
-              id={`player-${i}`}
-              value={name}
-              placeholder={`Player ${i + 1}`}
-              autocomplete="off"
-              autocapitalize="words"
-              maxLength={24}
-              onInput={(e) => setNames(names.map((n, j) => (j === i ? e.currentTarget.value : n)))}
-            />
-            {names.length > MIN_PLAYERS && (
-              <button
-                type="button"
-                class="remove"
-                aria-label={`Remove player ${i + 1}`}
-                onClick={() => setNames(names.filter((_, j) => j !== i))}
-              >
-                ×
-              </button>
-            )}
-          </div>
-        ))}
+        <div class="names">
+          {names.map((name, i) => (
+            <div class="name-row" key={i}>
+              <label class="visually-hidden" for={`player-${i}`}>{`Player ${i + 1}`}</label>
+              <input
+                id={`player-${i}`}
+                value={name}
+                placeholder={`Player ${i + 1}`}
+                autocomplete="off"
+                autocapitalize="words"
+                maxLength={24}
+                onInput={(e) => setNames(names.map((n, j) => (j === i ? e.currentTarget.value : n)))}
+              />
+              {names.length > MIN_PLAYERS && (
+                <button
+                  type="button"
+                  class="remove"
+                  aria-label={`Remove player ${i + 1}`}
+                  onClick={() => setNames(names.filter((_, j) => j !== i))}
+                >
+                  <Icon name="close" />
+                </button>
+              )}
+            </div>
+          ))}
+        </div>
         {names.length < MAX_PLAYERS && (
           <button
             type="button"

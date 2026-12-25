@@ -23,7 +23,7 @@ export function Scoreboard({ game, onEdit, onBack, onEnd, onNewGame }: Props) {
       <h1>{game.finished ? result : 'Scores'}</h1>
       <ol class="players standings">
         {table.map(({ player, total, missed, added, leading }) => (
-          <li class={`player-tile ${leading ? 'leading' : ''}`} key={player}>
+          <li class={`player-tile ${leading && game.finished ? 'leading' : ''}`} key={player}>
             <span class="player-name">
               {game.players[player]}
               {leading && played.length > 0 && <small>{game.finished ? 'lowest total' : 'in the lead'}</small>}
@@ -84,11 +84,13 @@ export function Scoreboard({ game, onEdit, onBack, onEnd, onNewGame }: Props) {
       )}
 
       {game.finished ? (
-        <button type="button" class="button main" onClick={onNewGame}>New game</button>
+        <button type="button" class="button on-felt" onClick={onNewGame}>New game</button>
       ) : (
         <>
-          <button type="button" class="button main" onClick={onBack}>{`Back to round ${game.round + 1}`}</button>
           <button type="button" class="button on-felt" onClick={() => setEnding(true)}>End game</button>
+          <div class="save-bar">
+            <button type="button" class="button main" onClick={onBack}>{`Back to round ${game.round + 1}`}</button>
+          </div>
         </>
       )}
       {ending && (
@@ -100,6 +102,7 @@ export function Scoreboard({ game, onEdit, onBack, onEnd, onNewGame }: Props) {
           onYes={() => {
             setEnding(false);
             onEnd();
+            window.scrollTo(0, 0); // To the winner.
           }}
           onNo={() => setEnding(false)}
         />

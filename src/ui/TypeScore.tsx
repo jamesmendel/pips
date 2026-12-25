@@ -40,10 +40,12 @@ export function TypeScore({ game, round, player, onSave, onCancel }: Props) {
         />
         <p>{`Left in hand at the end of round ${round + 1}.`}</p>
         <button type="submit" class="button main" disabled={!valid}>{valid ? `Save ${points}` : 'Save'}</button>
-        {current?.kind !== 'skipped' && (
-          <button type="button" class="button quiet" onClick={() => onSave({ kind: 'skipped' })}>Sat out this round</button>
-        )}
-        <button type="button" class="button quiet" onClick={onCancel}>Cancel</button>
+        <div class="sheet-links">
+          {current?.kind !== 'skipped' && (
+            <button type="button" onClick={() => onSave({ kind: 'skipped' })}>Sat out this round</button>
+          )}
+          <button type="button" onClick={onCancel}>Cancel</button>
+        </div>
       </form>
     </main>
   );

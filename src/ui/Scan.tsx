@@ -113,8 +113,16 @@ export function Scan({ name, reader, onResult, onType, onCancel }: Props) {
       );
   };
 
+  const isLive = cameraState !== 'off';
+  const choosePhoto = (
+    <label class={isLive ? 'choose' : 'button choose main'}>
+      Choose photo
+      <input type="file" accept="image/*" class="visually-hidden" disabled={reading} onChange={choose} />
+    </label>
+  );
+
   return (
-    <main class="screen scan">
+    <main class={`screen scan ${isLive ? 'is-live' : ''}`}>
       <h1>{`Scan ${name}'s tiles`}</h1>
       <p class="guidance">
         Turn every tile face up on a surface that isn't white. Shoot from straight above, with every centre line showing.
@@ -124,7 +132,7 @@ export function Scan({ name, reader, onResult, onType, onCancel }: Props) {
         {reading && <p class="reading" role="status">Counting pips…</p>}
       </div>
       {(problem || cameraNotice) && <p class="notice" role="alert">{problem || cameraNotice}</p>}
-      {cameraState !== 'off' && (
+      {isLive && (
         <button
           type="button"
           class="button main"
@@ -134,11 +142,9 @@ export function Scan({ name, reader, onResult, onType, onCancel }: Props) {
           Take photo
         </button>
       )}
-      <label class={`button choose ${cameraState === 'off' ? 'main' : 'on-felt'}`}>
-        Choose photo
-        <input type="file" accept="image/*" class="visually-hidden" disabled={reading} onChange={choose} />
-      </label>
+      {!isLive && choosePhoto}
       <div class="player-more">
+        {isLive && choosePhoto}
         <button type="button" onClick={onType}>Type score</button>
         <button type="button" onClick={onCancel}>Cancel</button>
       </div>

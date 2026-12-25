@@ -1,6 +1,7 @@
 import { useState } from 'preact/hooks';
 import { ROUNDS, canAdvance, engineFor, hasPlayed, pointsFor, type Game, type Score } from '../game/rules';
 import { Domino } from './Domino';
+import { Icon } from './Icon';
 
 interface Props {
   game: Game;
@@ -18,9 +19,10 @@ export function Round({ game, onScan, onType, onSet, onOpenTiles, onNext, onScor
   const engine = engineFor(game.round);
   const isLast = game.round === ROUNDS - 1;
   const row = game.scores[game.round];
+  const nextUp = row.indexOf(null);
 
   return (
-    <main class="screen">
+    <main class="screen round">
       <header class="round-head">
         <div>
           <h1>{`Round ${game.round + 1} of ${ROUNDS}`}</h1>
@@ -48,9 +50,10 @@ export function Round({ game, onScan, onType, onSet, onOpenTiles, onNext, onScor
                 <div class="player-tile">
                   <button type="button" class="player-name" aria-label={`Options for ${name}`} aria-expanded={isOpen} onClick={toggle}>
                     {name}
+                    <Icon name="right" />
                   </button>
                   <span class="bar" />
-                  <button type="button" class="player-scan" aria-label={`Scan ${name}'s tiles`} onClick={() => onScan(player)}>
+                  <button type="button" class={`player-scan ${player === nextUp ? 'next' : ''}`} aria-label={`Scan ${name}'s tiles`} onClick={() => onScan(player)}>
                     Scan
                   </button>
                 </div>
@@ -66,7 +69,10 @@ export function Round({ game, onScan, onType, onSet, onOpenTiles, onNext, onScor
                   aria-expanded={isOpen}
                   onClick={toggle}
                 >
-                  <span class="player-name">{name}</span>
+                  <span class="player-name">
+                    {name}
+                    <Icon name="right" />
+                  </span>
                   <span class="bar" />
                   <span class="player-score">
                     {hasPlayed(score) ? <strong>{pointsFor(score, game.doubleBlank)}</strong> : <span>Sitting out</span>}
@@ -105,18 +111,21 @@ export function Round({ game, onScan, onType, onSet, onOpenTiles, onNext, onScor
         })}
       </ul>
 
-      <button
-        type="button"
-        class="button main"
-        disabled={!canAdvance(game)}
-        onClick={() => {
-          setOpen(null);
-          onNext();
-          window.scrollTo(0, 0);
-        }}
-      >
-        {isLast ? 'Finish game' : 'Next round'}
-      </button>
+      {/* Kept in reach once the round is done, however many players there are. */}
+      <div class={canAdvance(game) ? 'save-bar' : ''}>
+        <button
+          type="button"
+          class="button main"
+          disabled={!canAdvance(game)}
+          onClick={() => {
+            setOpen(null);
+            onNext();
+            window.scrollTo(0, 0);
+          }}
+        >
+          {isLast ? 'Finish game' : 'Next round'}
+        </button>
+      </div>
     </main>
   );
 }
