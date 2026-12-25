@@ -14,7 +14,7 @@ export type Screen =
   | { at: 'setup' }
   | { at: 'round' }
   | { at: 'scores' }
-  | { at: 'type' | 'scan' | 'check'; round: number; player: number };
+  | { at: 'type' | 'scan' | 'check'; round: number; player: number; byHand?: boolean };
 
 /** Screens live in the browser's history, so the phone's back button works. */
 function useScreen() {
@@ -123,6 +123,7 @@ export function App() {
           game={game}
           onScan={(player) => go({ at: 'scan', round, player })}
           onType={(player) => go({ at: 'type', round, player })}
+          onAddTiles={(player) => go({ at: 'check', round, player, byHand: true })}
           onSet={(player, score) => update(setScore(game, round, player, score))}
           onOpenTiles={(player) => go({ at: 'check', round, player })}
           onNext={() => update(advance(game))}
@@ -147,6 +148,7 @@ export function App() {
             swap({ at: 'check', round, player });
           }}
           onType={() => swap({ at: 'type', round, player })}
+          onAddTiles={() => swap({ at: 'check', round, player, byHand: true })}
           onCancel={back}
         />
       );
@@ -162,12 +164,23 @@ export function App() {
           player={player}
           photo={draft?.photo ?? null}
           initial={draft?.tiles ?? savedTiles.map((tile) => ({ tile, reasons: [], checked: true }))}
+          byHand={screen.byHand ?? false}
           onSave={save}
           onRetake={() => swap({ at: 'scan', round, player })}
           onType={() => swap({ at: 'type', round, player })}
+          onCancel={back}
         />
       );
     }
-    return <TypeScore game={game} round={round} player={player} onSave={save} onCancel={back} />;
+    return (
+      <TypeScore
+        game={game}
+        round={round}
+        player={player}
+        onSave={save}
+        onAddTiles={() => swap({ at: 'check', round, player, byHand: true })}
+        onCancel={back}
+      />
+    );
   }
 }

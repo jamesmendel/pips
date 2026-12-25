@@ -48,6 +48,7 @@ test('removing and adding tiles', async ({ page }) => {
   await page.getByRole('group', { name: 'First number' }).getByRole('button', { name: '5', exact: true }).click();
   await page.getByRole('group', { name: 'Second number' }).getByRole('button', { name: '1', exact: true }).click();
   await page.getByRole('button', { name: 'Add 5 and 1' }).click();
+  await page.getByRole('button', { name: 'Done' }).click();
   await expect(save(page, 'Save 33 (1 unchecked)')).toBeVisible();
 });
 
@@ -101,28 +102,14 @@ test('a broken reader still leaves typing', async ({ page }) => {
   await expect(page.getByRole('button', { name: "Change Ana's score, 8" })).toBeVisible();
 });
 
-test('a file that is not a photo is explained', async ({ page }) => {
+test('the camera screen has no file picker', async ({ page }) => {
   await startGame(page);
   await page.getByRole('button', { name: "Scan Ana's tiles" }).click();
-  await page.getByLabel('Choose photo').setInputFiles({ name: 'x.png', mimeType: 'image/png', buffer: Buffer.from('nope') });
-  await expect(page.getByRole('alert')).toContainText('could not be opened');
+  await expect(page.getByRole('button', { name: 'Type score' })).toBeVisible();
+  await expect(page.locator('input[type=file]')).toHaveCount(0);
 });
 
-test('a slow camera refusal does not hide what went wrong with the photo', async ({ page }) => {
-  await page.addInitScript(() => {
-    const refuse = () =>
-      new Promise((_, reject) => setTimeout(() => reject(new DOMException('no', 'NotAllowedError')), 1500));
-    Object.defineProperty(navigator, 'mediaDevices', { value: { getUserMedia: refuse }, configurable: true });
-  });
-  await startGame(page);
-  await page.getByRole('button', { name: "Scan Ana's tiles" }).click();
-  await page.getByLabel('Choose photo').setInputFiles({ name: 'x.png', mimeType: 'image/png', buffer: Buffer.from('nope') });
-  await expect(page.getByRole('alert')).toContainText('could not be opened');
-  await expect(page.getByRole('button', { name: 'Take photo' })).toHaveCount(0); // the refusal has arrived
-  await expect(page.getByRole('alert')).toContainText('could not be opened');
-});
-
-test('a refused camera still leaves photos and typing', async ({ page }) => {
+test('a refused camera leads to adding tiles or typing', async ({ page }) => {
   await page.addInitScript(() => {
     const refuse = () => Promise.reject(new DOMException('no', 'NotAllowedError'));
     Object.defineProperty(navigator, 'mediaDevices', { value: { getUserMedia: refuse }, configurable: true });
@@ -130,9 +117,12 @@ test('a refused camera still leaves photos and typing', async ({ page }) => {
   await startGame(page);
   await page.getByRole('button', { name: "Scan Ana's tiles" }).click();
   await expect(page.getByRole('alert')).toContainText('camera');
-  await expect(page.getByText('Choose photo')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Type score' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Take photo' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Add tiles' })).toHaveClass(/main/);
+  await page.waitForTimeout(450);
+  await page.getByRole('button', { name: 'Add tiles' }).click();
+  await expect(page.getByRole('dialog', { name: 'Add tiles' })).toBeVisible();
 });
 
 test.describe('live camera', () => {

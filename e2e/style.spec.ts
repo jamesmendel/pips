@@ -103,3 +103,10 @@ test('every screen keeps to a few sizes, two weights, three corners and drawn ic
   expect(sizes.size, [...sizes].join()).toBeLessThanOrEqual(6);
   expect([...corners].sort()).toEqual(['12px', '16px', '8px']);
 });
+
+test('nothing is sized by the part of the screen that changes as the browser bar hides', async ({ page }) => {
+  await page.goto('/');
+  const css = await page.evaluate(() => [...document.styleSheets].flatMap((s) => [...s.cssRules]).map((r) => r.cssText).join('\n'));
+  expect(css).toContain('svh');
+  expect(css.match(/[\d.]+(dvh|vh)\b/g) ?? []).toEqual([]);
+});

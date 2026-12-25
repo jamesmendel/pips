@@ -7,6 +7,7 @@ interface Props {
   game: Game;
   onScan(player: number): void;
   onType(player: number): void;
+  onAddTiles(player: number): void;
   /** Null clears the score. */
   onSet(player: number, score: Score | null): void;
   onOpenTiles(player: number): void;
@@ -14,7 +15,7 @@ interface Props {
   onScores(): void;
 }
 
-export function Round({ game, onScan, onType, onSet, onOpenTiles, onNext, onScores }: Props) {
+export function Round({ game, onScan, onType, onAddTiles, onSet, onOpenTiles, onNext, onScores }: Props) {
   const [open, setOpen] = useState<number | null>(null);
   const engine = engineFor(game.round);
   const isLast = game.round === ROUNDS - 1;
@@ -54,6 +55,7 @@ export function Round({ game, onScan, onType, onSet, onOpenTiles, onNext, onScor
                   </button>
                   <span class="bar" />
                   <button type="button" class={`player-scan ${player === nextUp ? 'next' : ''}`} aria-label={`Scan ${name}'s tiles`} onClick={() => onScan(player)}>
+                    <Icon name="camera" />
                     Scan
                   </button>
                 </div>
@@ -83,25 +85,27 @@ export function Round({ game, onScan, onType, onSet, onOpenTiles, onNext, onScor
               {isOpen && (
                 <div class="player-options" role="group" aria-label={`Options for ${name}`}>
                   {score?.kind === 'skipped' ? (
-                    <button type="button" onClick={() => set(null)}>Bring back</button>
+                    <button type="button" onClick={() => set(null)}><Icon name="play" /><span>Bring back</span></button>
                   ) : (
                     <>
-                      {score && <button type="button" onClick={() => onScan(player)}>Scan again</button>}
-                      {score?.kind === 'tiles' && (
-                        <button type="button" onClick={() => onOpenTiles(player)}>Edit tiles</button>
+                      {score && <button type="button" onClick={() => onScan(player)}><Icon name="camera" /><span>Scan again</span></button>}
+                      {score?.kind === 'tiles' ? (
+                        <button type="button" onClick={() => onOpenTiles(player)}><Icon name="edit" /><span>Edit tiles</span></button>
+                      ) : (
+                        <button type="button" onClick={() => onAddTiles(player)}><Icon name="plus" /><span>Add tiles</span></button>
                       )}
-                      <button type="button" onClick={() => onType(player)}>Type score</button>
+                      <button type="button" onClick={() => onType(player)}><Icon name="number" /><span>Type score</span></button>
                       {score?.kind !== 'out' && (
                         <button type="button" onClick={() => set({ kind: 'out' })}>
-                          Empty hand
-                          <small>scores 0</small>
+                          <Icon name="hand" />
+                          <span>Empty hand<small>scores 0</small></span>
                         </button>
                       )}
                       <button type="button" onClick={() => set({ kind: 'skipped' })}>
-                        Sitting out
-                        <small>until brought back</small>
+                        <Icon name="pause" />
+                        <span>Sitting out<small>until back</small></span>
                       </button>
-                      {score && <button type="button" onClick={() => set(null)}>Clear score</button>}
+                      {score && <button type="button" onClick={() => set(null)}><Icon name="clear" /><span>Clear score</span></button>}
                     </>
                   )}
                 </div>

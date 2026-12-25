@@ -5,6 +5,7 @@
  *   npm run check:live [-- <address>]
  */
 import { chromium, devices, webkit, type Page } from '@playwright/test';
+import { photograph } from '../e2e/camera';
 import { jpeg } from '../e2e/photos';
 import { pointsFor } from '../src/game/rules';
 import { randomScene } from '../tests/support/scene';
@@ -12,11 +13,10 @@ import { randomScene } from '../tests/support/scene';
 const address = process.argv[2] ?? 'https://jamesmendel.com/pips/';
 const scene = randomScene(45, 8, { surface: 'wood' });
 const expected = pointsFor({ kind: 'tiles', tiles: scene.tiles.map((t) => t.tile) }, 0);
-const photo = { name: 'hand.jpg', mimeType: 'image/jpeg', buffer: await jpeg(scene) };
+const photo = await jpeg(scene);
 
 async function scan(page: Page, player: string) {
-  await page.getByRole('button', { name: `Scan ${player}'s tiles` }).click();
-  await page.getByLabel('Choose photo').setInputFiles(photo);
+  await photograph(page, player, photo, 'image/jpeg');
   const save = page.getByRole('button', { name: /^Save \d/ });
   await save.waitFor({ timeout: 60_000 });
   const label = await save.textContent();

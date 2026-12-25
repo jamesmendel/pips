@@ -24,10 +24,11 @@ interface Props {
   reader: TileReader;
   onResult(photo: ImageBitmap, result: ScanResult): void;
   onType(): void;
+  onAddTiles(): void;
   onCancel(): void;
 }
 
-export function Scan({ name, reader, onResult, onType, onCancel }: Props) {
+export function Scan({ name, reader, onResult, onType, onAddTiles, onCancel }: Props) {
   const video = useRef<HTMLVideoElement>(null);
   const camera = useRef<Camera | null>(null);
   const busy = useRef(false);
@@ -79,16 +80,16 @@ export function Scan({ name, reader, onResult, onType, onCancel }: Props) {
   }, []);
 
   /** One photo at a time, however often the button is tapped. */
-  const scan = async (take: () => Promise<ImageBitmap>, ifNoPhoto: string) => {
-    if (busy.current) return;
+  const takePhoto = async () => {
+    if (busy.current || !camera.current) return;
     busy.current = true;
     setReading(true);
     setProblem('');
     let photo: ImageBitmap | null = null;
-    let message = ifNoPhoto;
+    let message = 'The camera did not give a picture. Try again.';
     try {
-      photo = await fitPhoto(await take());
-      message = 'The photo could not be read. Try another one, or type the score.';
+      photo = await fitPhoto(await camera.current.capture(video.current!));
+      message = 'The photo could not be read. Try another one, or add the tiles by hand.';
       const result = await reader.read(photo);
       if (alive.current) return onResult(photo, result);
       photo.close();
@@ -102,31 +103,16 @@ export function Scan({ name, reader, onResult, onType, onCancel }: Props) {
     }
   };
 
-  const choose = (event: Event) => {
-    const input = event.currentTarget as HTMLInputElement;
-    const file = input.files?.[0];
-    input.value = ''; // So the same file can be chosen again.
-    if (file)
-      void scan(
-        () => createImageBitmap(file, { imageOrientation: 'from-image' }),
-        'That file could not be opened as a photo. Choose a different one.',
-      );
-  };
-
   const isLive = cameraState !== 'off';
-  const choosePhoto = (
-    <label class={isLive ? 'choose' : 'button choose main'}>
-      Choose photo
-      <input type="file" accept="image/*" class="visually-hidden" disabled={reading} onChange={choose} />
-    </label>
-  );
 
   return (
     <main class={`screen scan ${isLive ? 'is-live' : ''}`}>
       <h1>{`Scan ${name}'s tiles`}</h1>
-      <p class="guidance">
-        Turn every tile face up on a surface that isn't white. Shoot from straight above, with every centre line showing.
-      </p>
+      {isLive && (
+        <p class="guidance">
+          Turn every tile face up on a surface that isn't white. Shoot from straight above, with every centre line showing.
+        </p>
+      )}
       <div class={`viewfinder ${cameraState === 'off' ? 'is-off' : ''}`}>
         <video ref={video} playsInline muted autoplay />
         {reading && <p class="reading" role="status">Counting pips…</p>}
@@ -137,14 +123,14 @@ export function Scan({ name, reader, onResult, onType, onCancel }: Props) {
           type="button"
           class="button main"
           disabled={cameraState !== 'live' || reading}
-          onClick={() => void scan(() => camera.current!.capture(video.current!), 'The camera did not give a picture. Try again.')}
+          onClick={() => void takePhoto()}
         >
           Take photo
         </button>
       )}
-      {!isLive && choosePhoto}
+      {!isLive && <button type="button" class="button main" onClick={onAddTiles}>Add tiles</button>}
       <div class="player-more">
-        {isLive && choosePhoto}
+        {isLive && <button type="button" onClick={onAddTiles}>Add tiles</button>}
         <button type="button" onClick={onType}>Type score</button>
         <button type="button" onClick={onCancel}>Cancel</button>
       </div>

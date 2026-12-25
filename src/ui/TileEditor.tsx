@@ -4,6 +4,7 @@ import type { ReviewReason } from '../reader/types';
 import type { CheckTile } from './Check';
 import { Domino } from './Domino';
 import { Icon } from './Icon';
+import { KeysSwitch, Numbers, useKeys } from './Numbers';
 
 const REASONS: Record<ReviewReason, string> = {
   'unclear-count': 'The number of pips is unclear.',
@@ -14,14 +15,13 @@ const REASONS: Record<ReviewReason, string> = {
 
 interface Props {
   /** Changes when a different tile comes into view. */
-  id: number | 'new';
-  /** Null when adding a tile the scan missed. */
-  tile: CheckTile | null;
+  id: number;
+  tile: CheckTile;
   photo: ImageBitmap | null;
   /** Where this tile comes among those being gone through. */
   place?: { at: number; of: number; marked: boolean };
   onSave(tile: Tile): void;
-  onRemove?(): void;
+  onRemove(): void;
   /** Moves without accepting the tile, but keeps a number that was changed. */
   onStep?(by: -1 | 1, changed: Tile | null): void;
   onClose(): void;
@@ -34,7 +34,7 @@ export function TileEditor(props: Props) {
     <dialog
       ref={dialog}
       class="confirm editor"
-      aria-label={props.tile ? 'Check tile' : 'Add tile'}
+      aria-label="Check tile"
       onCancel={(e) => {
         e.preventDefault();
         props.onClose();
@@ -47,8 +47,9 @@ export function TileEditor(props: Props) {
 
 function Editor({ tile, photo, place, onSave, onRemove, onStep, onClose }: Props) {
   const accept = useRef<HTMLButtonElement>(null);
-  const [[a, b], setValues] = useState<Tile>(tile?.tile ?? [0, 0]);
-  const changed = tile !== null && (a !== tile.tile[0] || b !== tile.tile[1]);
+  const [[a, b], setValues] = useState<Tile>(tile.tile);
+  const [keys, switchKeys] = useKeys();
+  const changed = a !== tile.tile[0] || b !== tile.tile[1];
   const canStep = (by: -1 | 1) => place !== undefined && place.at + by >= 0 && place.at + by < place.of;
   const step = (by: -1 | 1) => canStep(by) && onStep?.(by, changed ? [a, b] : null);
 
@@ -75,30 +76,21 @@ function Editor({ tile, photo, place, onSave, onRemove, onStep, onClose }: Props
         </div>
       )}
       <div class="editor-views">
-        {photo && tile?.corners && <Closeup photo={photo} corners={tile.corners} />}
+        {photo && tile.corners && <Closeup photo={photo} corners={tile.corners} />}
         <Domino tile={[a, b]} upright />
       </div>
-      {tile && !tile.checked && tile.reasons.map((r) => <p class="reason" key={r}>{REASONS[r]}</p>)}
-      <Numbers name="First number" value={a} onPick={(v) => setValues([v, b])} />
-      <Numbers name="Second number" value={b} onPick={(v) => setValues([a, v])} />
+      {!tile.checked && tile.reasons.map((r) => <p class="reason" key={r}>{REASONS[r]}</p>)}
+      <Numbers name="First number" value={a} keys={keys} onPick={(v) => setValues([v, b])} />
+      <Numbers name="Second number" value={b} keys={keys} onPick={(v) => setValues([a, v])} />
       <button ref={accept} type="button" class="button main" autofocus onClick={() => onSave([a, b])}>
-        {!tile ? `Add ${a} and ${b}` : changed ? 'Save tile' : 'Looks right'}
+        {changed ? 'Save tile' : 'Looks right'}
       </button>
       <div class="sheet-links">
-        {tile && <button type="button" onClick={onRemove}>Remove tile</button>}
-        <button type="button" onClick={onClose}>{tile ? 'Close' : 'Cancel'}</button>
+        <button type="button" onClick={onRemove}>Remove tile</button>
+        <KeysSwitch keys={keys} onSwitch={switchKeys} />
+        <button type="button" onClick={onClose}>Close</button>
       </div>
     </>
-  );
-}
-
-function Numbers({ name, value, onPick }: { name: string; value: number; onPick(v: number): void }) {
-  return (
-    <div role="group" aria-label={name} class="numbers">
-      {Array.from({ length: 13 }, (_, v) => (
-        <button type="button" key={v} aria-pressed={v === value} onClick={() => onPick(v)}>{v}</button>
-      ))}
-    </div>
   );
 }
 

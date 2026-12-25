@@ -27,7 +27,7 @@ export async function openCamera(): Promise<Camera> {
 export function cameraProblem(error: unknown): string {
   const name = error instanceof DOMException ? error.name : '';
   if (name === 'NotAllowedError')
-    return 'The camera is blocked for this site. Allow it in your browser settings, or choose a photo instead.';
-  if (name === 'NotFoundError') return 'No camera was found. Choose a photo instead.';
-  return 'The camera could not start here. Choose a photo instead.';
+    return 'The camera is blocked for this site. Allow it in your browser settings, or add the tiles by hand.';
+  if (name === 'NotFoundError') return 'No camera was found. Add the tiles by hand instead.';
+  return 'The camera could not start here. Add the tiles by hand instead.';
 }

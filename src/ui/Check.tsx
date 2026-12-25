@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { duplicateTiles, pointsFor, type Game, type Score, type Tile } from '../game/rules';
+import { duplicateTiles, pointsFor, type Duplicate, type Game, type Score, type Tile } from '../game/rules';
 import type { DetectedTile, Point, ReviewReason } from '../reader/types';
 import { Domino } from './Domino';
 import { Icon } from './Icon';
+import { TileAdder } from './TileAdder';
 import { TileEditor } from './TileEditor';
 
 export type CheckTile = {
@@ -28,9 +29,12 @@ interface Props {
   player: number;
   photo: ImageBitmap | null;
   initial: CheckTile[];
+  /** Opens ready to add tiles, without a scan. */
+  byHand: boolean;
   onSave(score: Score): void;
   onRetake(): void;
   onType(): void;
+  onCancel(): void;
 }
 
 type Item = CheckTile & { id: number };
@@ -42,16 +46,23 @@ interface Review {
   marked: boolean;
 }
 
-export function Check({ game, round, player, photo, initial, onSave, onRetake, onType }: Props) {
+export function Check({ game, round, player, photo, initial, byHand, onSave, onRetake, onType, onCancel }: Props) {
   const [tiles, setTiles] = useState<Item[]>(() => initial.map((t, id) => ({ ...t, id })));
   const nextId = useRef(initial.length);
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState(byHand);
+  /** Added since the adder opened, so Undo leaves the rest alone. */
+  const [added, setAdded] = useState<number[]>([]);
   const [review, setReview] = useState<Review | null>(null);
   const values = tiles.map((t) => t.tile);
   const total = pointsFor({ kind: 'tiles', tiles: values }, game.doubleBlank);
   const unchecked = tiles.filter((t) => !t.checked).length;
   const duplicates = duplicateTiles(game, round, player, values);
   const inView = review && tiles.find((t) => t.id === review.ids[review.at])!;
+
+  const explain = ({ tile: [a, b], where }: Duplicate) =>
+    where === 'this-scan'
+      ? `${a} and ${b} appears twice, but a set has only one.`
+      : `${a} and ${b} is already in ${game.players[where]}'s hand this round.`;
 
   const open = (id: number) => {
     const marked = !tiles.find((t) => t.id === id)!.checked;
@@ -75,7 +86,7 @@ export function Check({ game, round, player, photo, initial, onSave, onRetake, o
         {photo && <Photo photo={photo} tiles={tiles} onPick={(i) => open(tiles[i].id)} />}
         <div class="evidence-foot">
           {tiles.length > 0 && <p>{`${tiles.length} tile${tiles.length > 1 ? 's' : ''}${photo ? ' found' : ''}`}</p>}
-          <button type="button" class="button on-felt" onClick={onRetake}>Retake</button>
+          {!byHand && <button type="button" class="button on-felt" onClick={onRetake}>Retake</button>}
         </div>
       </section>
 
@@ -92,13 +103,7 @@ export function Check({ game, round, player, photo, initial, onSave, onRetake, o
             <button type="button" class="button quiet" onClick={onType}>Type score</button>
           </div>
         )}
-        {duplicates.map(({ tile: [a, b], where }, i) => (
-          <p class="notice" key={i}>
-            {where === 'this-scan'
-              ? `${a} and ${b} appears twice, but a set has only one.`
-              : `${a} and ${b} is already in ${game.players[where]}'s hand this round.`}
-          </p>
-        ))}
+        {duplicates.map((d, i) => <p class="notice" key={i}>{explain(d)}</p>)}
         <ul class="hand">
           {tiles.map((t) => (
             <li key={t.id}>
@@ -117,7 +122,7 @@ export function Check({ game, round, player, photo, initial, onSave, onRetake, o
             </li>
           ))}
           <li>
-            <button type="button" class="add" onClick={() => setAdding(true)}>Add tile</button>
+            <button type="button" class="add" onClick={() => setAdding(true)}>Add tiles</button>
           </li>
         </ul>
       </section>
@@ -135,15 +140,29 @@ export function Check({ game, round, player, photo, initial, onSave, onRetake, o
       )}
 
       {adding && (
-        <TileEditor
-          id="new"
-          tile={null}
-          photo={photo}
-          onSave={(tile) => {
-            setTiles([...tiles, { id: nextId.current++, tile, reasons: [], checked: true }]);
-            setAdding(false);
+        <TileAdder
+          count={tiles.length}
+          total={total}
+          last={tiles.find((t) => t.id === added[added.length - 1])?.tile ?? null}
+          warning={(tile) => {
+            const found = duplicateTiles(game, round, player, [...values, tile]).find((d) => d.tile === tile);
+            if (!found) return null;
+            return found.where === 'this-scan' ? `${tile[0]} and ${tile[1]} is already in this hand.` : explain(found);
           }}
-          onClose={() => setAdding(false)}
+          onAdd={(tile) => {
+            const id = nextId.current++;
+            setTiles([...tiles, { id, tile, reasons: [], checked: true }]);
+            setAdded([...added, id]);
+          }}
+          onUndo={() => {
+            setTiles(tiles.filter((t) => t.id !== added[added.length - 1]));
+            setAdded(added.slice(0, -1));
+          }}
+          onDone={() => {
+            if (byHand && tiles.length === 0) return onCancel();
+            setAdding(false);
+            setAdded([]);
+          }}
         />
       )}
       {review && inView && (

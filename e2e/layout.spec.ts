@@ -52,7 +52,10 @@ for (const [size, [width, height]] of Object.entries(SIZES))
 
     test('Next round is in reach once everyone has a score', async ({ page }) => {
       await startGame(page, ['Ana', 'Ben', 'Cy', 'Dee', 'Eve', 'Fay', 'Gus', 'Hal']);
-      for (const name of ['Ana', 'Ben', 'Cy', 'Dee', 'Eve', 'Fay', 'Gus']) await choose(page, name, 'Empty hand');
+      for (const name of ['Ana', 'Ben', 'Cy', 'Dee', 'Eve', 'Fay', 'Gus']) {
+        await choose(page, name, 'Empty hand');
+        await page.waitForTimeout(450); // The next name slides under the finger, where the double-tap guard is watching.
+      }
       await typeScore(page, 'Hal', 5);
       await page.evaluate(() => scrollTo(0, 0));
       expect(await isReachable(page.getByRole('button', { name: 'Next round' }))).toBe(true);

@@ -2,6 +2,7 @@ import { chromium, expect, test, type Page } from '@playwright/test';
 import { writeFileSync } from 'node:fs';
 import { pointsFor } from '../src/game/rules';
 import { randomScene, type Scene } from '../tests/support/scene';
+import { photograph } from './camera';
 import { startGame } from './helpers';
 import { jpeg } from './photos';
 
@@ -9,12 +10,11 @@ import { jpeg } from './photos';
 const total = (scene: Scene) => pointsFor({ kind: 'tiles', tiles: scene.tiles.map((t) => t.tile) }, 0);
 
 async function scanPhoto(page: Page, name: string, scene: Scene) {
-  await page.getByRole('button', { name: `Scan ${name}'s tiles` }).click();
-  await page.getByLabel('Choose photo').setInputFiles({ name: 'hand.jpg', mimeType: 'image/jpeg', buffer: await jpeg(scene) });
+  await photograph(page, name, await jpeg(scene), 'image/jpeg');
 }
 const save = (page: Page, scene: Scene) => page.getByRole('button', { name: `Save ${total(scene)}`, exact: true });
 
-test('scans a chosen photo exactly, and sends nothing anywhere', async ({ page, baseURL }) => {
+test('scans a photo exactly, and sends nothing anywhere', async ({ page, baseURL }) => {
   const elsewhere: string[] = [];
   page.on('request', (r) => {
     if (!/^(blob|data):/.test(r.url()) && !r.url().startsWith(baseURL!)) elsewhere.push(r.url());

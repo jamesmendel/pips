@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test';
+import { photograph } from './camera';
 
 export async function startGame(page: Page, names = ['Ana', 'Ben']) {
   await page.goto('/');
@@ -32,10 +33,9 @@ export async function photo(page: Page, colour = '#7a5230') {
     ctx.fillRect(0, 0, 900, 1200);
     return canvas.toDataURL('image/png').split(',')[1];
   }, colour);
-  return { name: 'hand.png', mimeType: 'image/png', buffer: Buffer.from(data, 'base64') };
+  return Buffer.from(data, 'base64');
 }
 
 export async function scanFor(page: Page, name: string, colour?: string) {
-  await page.getByRole('button', { name: `Scan ${name}'s tiles` }).click();
-  await page.getByLabel('Choose photo').setInputFiles(await photo(page, colour));
+  await photograph(page, name, await photo(page, colour), 'image/png');
 }

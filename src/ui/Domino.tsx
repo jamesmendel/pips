@@ -27,6 +27,11 @@ function Half({ value, turned }: { value: number; turned?: boolean }) {
   );
 }
 
+/** One half on its own, for picking from. */
+export const HalfTile = ({ value }: { value: number }) => (
+  <svg viewBox="0 0 100 100" aria-hidden="true"><Half value={value} /></svg>
+);
+
 /** A drawn tile. Decorative unless given a label. */
 export function Domino({ tile: [a, b], upright, label }: { tile: Tile; upright?: boolean; label?: string }) {
   const second = upright ? 'translate(0 108)' : 'translate(208 0) rotate(90)';

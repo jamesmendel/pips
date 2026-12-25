@@ -6,13 +6,14 @@ interface Props {
   round: number;
   player: number;
   onSave(score: Score): void;
+  onAddTiles(): void;
   onCancel(): void;
 }
 
 /** All 91 tiles in one hand add up to 1092, or 1142 with a 50-point double blank. */
 const MOST = 1142;
 
-export function TypeScore({ game, round, player, onSave, onCancel }: Props) {
+export function TypeScore({ game, round, player, onSave, onAddTiles, onCancel }: Props) {
   const current = game.scores[round][player];
   const [text, setText] = useState(hasPlayed(current) ? String(pointsFor(current, game.doubleBlank)) : '');
   const points = /^\d+$/.test(text.trim()) ? Number(text) : NaN;
@@ -31,7 +32,11 @@ export function TypeScore({ game, round, player, onSave, onCancel }: Props) {
           if (valid) onSave({ kind: 'typed', points });
         }}
       >
-        <label class="points-label" for="points">Points</label>
+        {/* Up here, because the keyboard covers the lower half of the screen. */}
+        <div class="points-head">
+          <label class="points-label" for="points">Points</label>
+          <button type="button" onClick={onAddTiles}>Add tiles instead</button>
+        </div>
         <input
           ref={box}
           id="points"

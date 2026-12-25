@@ -17,11 +17,11 @@ The camera needs HTTPS.
 ## Check, on both an iPhone and an Android phone if possible
 
 - [ ] The camera permission prompt appears, and the rear camera opens.
-- [ ] Refusing permission shows a message, and Choose photo still works.
+- [ ] Refusing permission shows a message, and Add tiles still works.
 - [ ] Scan 5 tiles from straight above. Are the outlines on the tiles, and the numbers right?
 - [ ] Scan 15 tiles. Note how long "Counting pips" shows. The target is under 2 seconds; the first scan also loads the reader.
 - [ ] Take a photo with the phone sideways, then one from the photo library.
-- [ ] Choose a full-resolution library photo (24 or 48 megapixels if your phone takes them). The page should not reload itself.
+- [ ] Take several photos in a row with Retake. The page should not reload itself.
 - [ ] Try your usual evening light, and one photo with a glare spot.
 - [ ] Switch to another app during Scan and return. The camera should restart.
 - [ ] Lock the phone in the middle of a round, then resume the game.

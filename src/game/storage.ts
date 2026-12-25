@@ -31,6 +31,26 @@ export function saveGame(game: Game): boolean {
   }
 }
 
+/** How halves are shown when picking a tile by hand. */
+export type Keys = 'pips' | 'numbers';
+const KEYS = 'pips.keys';
+
+export function loadKeys(): Keys {
+  try {
+    return localStorage.getItem(KEYS) === 'numbers' ? 'numbers' : 'pips';
+  } catch {
+    return 'pips';
+  }
+}
+
+export function saveKeys(keys: Keys): void {
+  try {
+    localStorage.setItem(KEYS, keys);
+  } catch {
+    // It still holds until the page closes.
+  }
+}
+
 const isWhole = (v: unknown, max: number) => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= max;
 
 function isScore(v: unknown): v is Score {
