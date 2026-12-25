@@ -1,7 +1,8 @@
 node_modules/
 dist/
 dist-*/
-photos/
+photos/*
+!photos/README.md
 test-results/
 playwright-report/
 .vitest-attachments/
