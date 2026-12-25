@@ -25,7 +25,7 @@ export function Confirm({ question, detail, yes, no, onYes, onNo }: Props) {
       <h2 id="confirm-question">{question}</h2>
       <p>{detail}</p>
       <button type="button" class="button danger" onClick={onYes}>{yes}</button>
-      <button type="button" class="button quiet" onClick={onNo}>{no}</button>
+      <button type="button" class="button quiet" autofocus onClick={onNo}>{no}</button>
     </dialog>
   );
 }

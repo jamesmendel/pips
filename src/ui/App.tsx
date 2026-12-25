@@ -1,7 +1,11 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { advance, endGame, setScore, type Game, type Score } from '../game/rules';
 import { loadGame, saveGame } from '../game/storage';
+import { createReader } from '../reader/registry';
+import type { TileReader } from '../reader/types';
+import { Check, toCheckTiles, type CheckTile } from './Check';
 import { Round } from './Round';
+import { Scan } from './Scan';
 import { Scoreboard } from './Scoreboard';
 import { Setup } from './Setup';
 import { TypeScore } from './TypeScore';
@@ -15,9 +19,13 @@ export type Screen =
 /** Screens live in the browser's history, so the phone's back button works. */
 function useScreen() {
   const [screen, setScreen] = useState<Screen>({ at: 'setup' });
+  const leaving = useRef(false);
   useEffect(() => {
     history.replaceState({ at: 'setup' }, '');
-    const onPop = (e: PopStateEvent) => setScreen((e.state as Screen | null) ?? { at: 'setup' });
+    const onPop = (e: PopStateEvent) => {
+      leaving.current = false;
+      setScreen((e.state as Screen | null) ?? { at: 'setup' });
+    };
     addEventListener('popstate', onPop);
     return () => removeEventListener('popstate', onPop);
   }, []);
@@ -34,15 +42,36 @@ function useScreen() {
       setScreen(next);
       scrollTo(0, 0);
     },
-    back: () => history.back(),
+    /** Going back takes a moment, so a double tap must not go back twice. */
+    back() {
+      if (leaving.current) return;
+      leaving.current = true;
+      history.back();
+    },
   };
+}
+
+/** A scan waiting to be checked. Never stored; a reload drops it. */
+interface Draft {
+  photo: ImageBitmap;
+  tiles: CheckTile[];
 }
 
 export function App() {
   const [loaded] = useState(loadGame);
   const [game, setGame] = useState<Game | null>(loaded.status === 'ok' ? loaded.game : null);
   const [stored, setStored] = useState(true);
-  const { screen, go, back } = useScreen();
+  const { screen, go, swap, back } = useScreen();
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const reader = useRef<TileReader | null>(null);
+
+  // The photo goes as soon as its check screen does.
+  useEffect(() => {
+    if (screen.at !== 'check' && draft) {
+      draft.photo.close();
+      setDraft(null);
+    }
+  }, [screen.at]);
 
   const update = (next: Game) => {
     setGame(next);
@@ -78,7 +107,9 @@ export function App() {
       return (
         <Scoreboard
           game={game}
-          onEdit={(round, player) => go({ at: 'type', round, player })}
+          onEdit={(round, player) =>
+            go({ at: game.scores[round][player]?.kind === 'tiles' ? 'check' : 'type', round, player })
+          }
           onBack={() => go({ at: 'round' })}
           onEnd={() => update(endGame(game))}
           onNewGame={() => go({ at: 'setup' })}
@@ -90,10 +121,10 @@ export function App() {
       return (
         <Round
           game={game}
-          onScan={(player) => go({ at: 'type', round, player })}
+          onScan={(player) => go({ at: 'scan', round, player })}
           onType={(player) => go({ at: 'type', round, player })}
           onOut={(player) => update(setScore(game, round, player, { kind: 'out' }))}
-          onOpenTiles={(player) => go({ at: 'type', round, player })}
+          onOpenTiles={(player) => go({ at: 'check', round, player })}
           onNext={() => update(advance(game))}
           onScores={() => go({ at: 'scores' })}
         />
@@ -105,6 +136,38 @@ export function App() {
       update(setScore(game, round, player, score));
       back();
     };
+    if (screen.at === 'scan')
+      return (
+        <Scan
+          key={`${round}-${player}`}
+          name={game.players[player]}
+          reader={(reader.current ??= createReader())}
+          onResult={(photo, result) => {
+            setDraft({ photo, tiles: toCheckTiles(result.tiles) });
+            swap({ at: 'check', round, player });
+          }}
+          onType={() => swap({ at: 'type', round, player })}
+          onCancel={back}
+        />
+      );
+
+    if (screen.at === 'check') {
+      const saved = game.scores[round][player];
+      const savedTiles = saved?.kind === 'tiles' ? saved.tiles : [];
+      return (
+        <Check
+          key={`${round}-${player}`}
+          game={game}
+          round={round}
+          player={player}
+          photo={draft?.photo ?? null}
+          initial={draft?.tiles ?? savedTiles.map((tile) => ({ tile, reasons: [], checked: true }))}
+          onSave={save}
+          onRetake={() => swap({ at: 'scan', round, player })}
+          onType={() => swap({ at: 'type', round, player })}
+        />
+      );
+    }
     return <TypeScore game={game} round={round} player={player} onSave={save} onCancel={back} />;
   }
 }
