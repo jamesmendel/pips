@@ -28,7 +28,8 @@ function expectAll(scene: Scene, found: DetectedTile[], flagged: 'none' | 'any' 
     const turned = Math.hypot(near[0].corners[0].x - t.corners[0].x, near[0].corners[0].y - t.corners[0].y) > scene.unit;
     const values = near[0].halves.map((h) => h.value);
     expect(turned ? values.reverse() : values).toEqual(t.tile);
-    if (flagged === 'none')
+    const cutOff = t.corners.some((c) => c.x < 0 || c.y < 0 || c.x > scene.width || c.y > scene.height);
+    if (flagged === 'none' && !cutOff)
       expect({ tile: t.tile, reasons: near[0].halves.map((h) => h.reasons), review: near[0].needsReview })
         .toEqual({ tile: t.tile, reasons: [[], []], review: false });
   }
@@ -115,5 +116,58 @@ test('reads the real rack tiles in the reference photo', async () => {
   });
   expect(seen.length).toBeGreaterThanOrEqual(7);
   expect(seen.filter((h) => h.read !== h.value)).toEqual([]);
-  expect(seen.filter((h) => h.clear).length).toBeGreaterThanOrEqual(6);
+  // One is overlapped by its neighbour in the rack, and one is a borderline 6.
+  expect(seen.filter((h) => h.clear).length).toBeGreaterThanOrEqual(5);
+});
+
+/** Wrong or missing numbers are acceptable only if something is flagged. */
+function expectNoSilentError(scene: Scene, found: DetectedTile[]) {
+  for (const t of tileTruth(scene)) {
+    const near = found.find((f) => Math.hypot(centreOf(f).x - t.centre.x, centreOf(f).y - t.centre.y) < scene.unit * 0.6);
+    expect(near, `tile ${t.tile} is reported`).toBeDefined();
+    const right = near!.halves.map((h) => h.value).sort().join() === [...t.tile].sort().join();
+    expect(right || near!.needsReview, `${t.tile} read as ${near!.halves.map((h) => h.value)}`).toBe(true);
+  }
+}
+const four = (tile: Tile): Scene => ({
+  width: 1000, height: 800, unit: 100,
+  tiles: [
+    { tile, x: 300, y: 400, angle: 0 }, { tile: [6, 3], x: 600, y: 250, angle: 40 },
+    { tile: [2, 12], x: 800, y: 600, angle: 90 },
+  ],
+});
+
+test('flags a tile cut off by the edge of the photo', async () => {
+  for (const value of [1, 2, 3, 5, 8, 12])
+    for (const y of [20, 40, 70, 100]) {
+      const scene = four([value, 8]);
+      scene.tiles[0].y = y;
+      const found = await read(scene);
+      const cut = found.find((f) => f.corners.some((c) => c.x < 400));
+      expect(cut?.needsReview ?? true, `${value} at ${y}`).toBe(true);
+      for (const f of found)
+        for (const c of f.corners) {
+          expect(c.y).toBeGreaterThanOrEqual(0);
+          expect(c.x).toBeLessThanOrEqual(scene.width);
+        }
+    }
+});
+
+test('keeps and flags a tile lying partly under another', async () => {
+  for (const [dx, dy, angle] of [[0, 170, 90], [0, 140, 90], [0, 125, 90], [0, 110, 90], [30, 135, 80], [100, 100, 0], [85, 60, 0], [-60, 180, 60]]) {
+    const scene = four([6, 1]);
+    scene.tiles.push({ tile: [4, 4], x: 300 + dx, y: 400 + dy, angle });
+    const found = await read(scene);
+    expect(found, `covering at ${dx},${dy}`).toHaveLength(4);
+    expectNoSilentError(scene, found);
+  }
+});
+
+test('never hides glare over pips', async () => {
+  for (const value of [1, 3, 5, 7, 9, 11, 12])
+    for (const [dx, r, strength] of [[0, 28, 1], [0, 45, 0.95], [0, 70, 0.85], [0, 70, 0.7], [38, 60, 0.8], [38, 60, 1]]) {
+      const scene = four([0, value]);
+      scene.glare = [{ x: 300 + dx, y: 462, r, strength }];
+      expectNoSilentError(scene, await read(scene));
+    }
 });

@@ -18,6 +18,10 @@ const LIMITS = {
   minOverlap: 0.5,
   minFace: 0.85,
   /** Lightness of 11's black and 12's grey pips above the divider's. */
+  /** A washed-out pip is darker than the face around it by this share and this many levels. */
+  faint: [0.05, 7],
+  /** A reflection is brighter than the face around it by this share and this many levels. */
+  glare: [0.04, 8],
   greyAbove: 20,
   blackBelow: 8,
 };
@@ -87,15 +91,18 @@ export function readHalf(patch: RgbaImage, dividerLab: Lab): HalfResult {
   const mask = new Uint8Array(distances.length);
   for (let i = 0; i < mask.length; i++) if (distances[i] > threshold) mask[i] = 1;
   fillGlints(mask);
+  const shown = grow(mask, 4);
   dropSlivers(mask);
 
   const match = matchLayouts(mask);
   const reasons: ReviewReason[] = [];
   const pipArea = discArea(match.value >= 10 ? GEOMETRY.smallPipRadius : GEOMETRY.pipRadius);
   if (match.lead < LIMITS.minLead || countBlobs(mask, pipArea) !== match.value) reasons.push('unclear-count');
+  const washedOut = findReflections(patch, shown, match.pips);
+  if (washedOut.faintPip && !reasons.includes('unclear-count')) reasons.push('unclear-count');
   if (match.overlap < LIMITS.minOverlap) reasons.push('unknown-layout');
   const faceFraction = bareFace(mask, match.pips);
-  if (faceFraction < LIMITS.minFace) reasons.push('partly-hidden');
+  if (faceFraction < LIMITS.minFace || washedOut.glare) reasons.push('partly-hidden');
   if (coloursDisagree(match.value, pipColour(labs, mask, match.pips), dividerLab[0] * (95 / faceLightness)))
     reasons.push('colour-mismatch');
   return { reading: { value: match.value, reasons }, fit: match.overlap, faceFraction };
@@ -163,6 +170,17 @@ function regions(mask: Uint8Array, value: 0 | 1): Region[] {
 function fillGlints(mask: Uint8Array): void {
   const limit = 0.4 * discArea(GEOMETRY.smallPipRadius);
   for (const { pixels } of regions(mask, 0)) if (pixels.length < limit) for (const p of pixels) mask[p] = 1;
+}
+
+/** Widens every marked area, to take in its blurred rim. */
+function grow(mask: Uint8Array, by: number): Uint8Array {
+  const wide = new Uint8Array(mask.length);
+  for (let y = 0; y < SIZE; y++)
+    for (let x = 0; x < SIZE; x++)
+      if (mask[y * SIZE + x])
+        for (let py = Math.max(0, y - by); py <= Math.min(SIZE - 1, y + by); py++)
+          wide.fill(1, py * SIZE + Math.max(0, x - by), py * SIZE + Math.min(SIZE, x + by + 1));
+  return wide;
 }
 
 /** Thin strips are the divider or the tile's edge showing at the border, never pips. */
@@ -272,6 +290,75 @@ function bareFace(mask: Uint8Array, pips: Match['pips']): number {
     if (!mask[i]) bare++;
   }
   return all ? bare / all : 0;
+}
+
+/** Every place where some layout has a pip. */
+const PIP_PLACES = Array.from({ length: 13 }, (_, value) => layoutFor(value))
+  .flat()
+  .map(({ u, v }) => ({ x: Math.floor(CENTRE + u * SCALE), y: Math.floor(v * SCALE) }))
+  .filter((p, i, all) => all.findIndex((q) => q.x === p.x && q.y === p.y) === i);
+const PLACE = discOffsets(0.07 * SCALE);
+
+/** Brightness of bare face across the patch, per channel: a level plus a slope each way. */
+function faceLight(data: Uint8ClampedArray, bare: (i: number) => boolean): ((c: number, x: number, y: number) => number) | null {
+  let [n, mx, my] = [0, 0, 0];
+  const mean = [0, 0, 0];
+  const points: number[] = [];
+  for (let y = 0; y < SIZE; y += 2)
+    for (let x = 0; x < SIZE; x += 2) {
+      const i = y * SIZE + x;
+      if (!bare(i)) continue;
+      points.push(i);
+      n++;
+      mx += x;
+      my += y;
+      for (let c = 0; c < 3; c++) mean[c] += data[i * 4 + c];
+    }
+  if (n < 50) return null;
+  [mx, my] = [mx / n, my / n];
+  let [xx, xy, yy] = [0, 0, 0];
+  const [xv, yv] = [[0, 0, 0], [0, 0, 0]];
+  for (const i of points) {
+    const [x, y] = [(i % SIZE) - mx, Math.floor(i / SIZE) - my];
+    xx += x * x;
+    xy += x * y;
+    yy += y * y;
+    for (let c = 0; c < 3; c++) {
+      xv[c] += x * data[i * 4 + c];
+      yv[c] += y * data[i * 4 + c];
+    }
+  }
+  const det = xx * yy - xy * xy;
+  return (c, x, y) =>
+    mean[c] / n + ((xv[c] * yy - yv[c] * xy) / det) * (x - mx) + ((yv[c] * xx - xv[c] * xy) / det) * (y - my);
+}
+
+/** Signs that a lamp's reflection has washed out a pip, compared with the light nearby. */
+function findReflections({ data }: RgbaImage, shown: Uint8Array, pips: Match['pips']): { faintPip: boolean; glare: boolean } {
+  const clearOfPips = (x: number, y: number, margin: number) =>
+    pips.every((q) => (x - q.x) ** 2 + (y - q.y) ** 2 > (q.r * SCALE + margin) ** 2);
+  const bare = (i: number) => INSIDE[i] === 1 && !shown[i] && clearOfPips(i % SIZE, Math.floor(i / SIZE), 4);
+  const light = faceLight(data, bare);
+  if (!light) return { faintPip: false, glare: false };
+  /** Difference from the expected light in one channel, averaged over a small disc of bare face. */
+  const differs = (x: number, y: number, [share, levels]: number[], sign: 1 | -1) =>
+    [0, 1, 2].some((c) => {
+      let [sum, n] = [0, 0];
+      for (const [dx, dy] of PLACE) {
+        const i = (y + dy) * SIZE + x + dx;
+        if (i < 0 || i >= shown.length || !bare(i)) continue;
+        sum += data[i * 4 + c];
+        n++;
+      }
+      if (n < 0.8 * PLACE.length) return false;
+      const expected = light(c, x, y);
+      return sign * (sum / n - expected) > Math.max(share * expected, levels);
+    });
+  const faintPip = PIP_PLACES.some((p) => differs(p.x, p.y, LIMITS.faint, -1));
+  let glare = false;
+  for (let y = 10; y < SIZE && !glare; y += 7)
+    for (let x = 10; x < SIZE && !glare; x += 7) glare = differs(x, y, LIMITS.glare, 1);
+  return { faintPip, glare };
 }
 
 function pipColour(labs: Lab[], mask: Uint8Array, pips: Match['pips']): Lab | null {

@@ -1,6 +1,9 @@
 import type { DetectedTile, ScanResult, TileReader } from '../types';
 import type { Request, Response } from './worker';
 
+/** Longest side, in pixels, of what the reader looks at. */
+const WORKING_SIZE = 2048;
+
 interface Waiting {
   resolve(tiles: DetectedTile[]): void;
   reject(error: Error): void;
@@ -31,7 +34,17 @@ export class ClassicReader implements TileReader {
     const { width, height } = photo;
     await this.load();
     // The worker takes ownership of what it is sent, so send a copy.
-    const tiles = await this.ask(await createImageBitmap(photo));
+    // A small copy, too: phone photos can take 200 MB at full size.
+    const shrink = Math.min(1, WORKING_SIZE / Math.max(width, height));
+    const small = await createImageBitmap(photo, {
+      resizeWidth: Math.max(1, Math.round(width * shrink)),
+      resizeHeight: Math.max(1, Math.round(height * shrink)),
+      resizeQuality: 'high',
+    });
+    const [sx, sy] = [width / small.width, height / small.height];
+    const tiles = await this.ask(small);
+    for (const tile of tiles)
+      tile.corners = tile.corners.map((c) => ({ x: c.x * sx, y: c.y * sy })) as DetectedTile['corners'];
     return { readerId: this.id, photoSize: { width, height }, tiles, elapsedMs: performance.now() - started };
   }
 

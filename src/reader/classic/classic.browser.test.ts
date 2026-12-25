@@ -43,6 +43,25 @@ test('reads a photo larger than its working size, in photo pixels', async () => 
     expect(tiles.some((f) => [0, 2].some((i) => Math.hypot(f.corners[i].x - t.corners[0].x, f.corners[i].y - t.corners[0].y) < 25))).toBe(true);
 });
 
+test('sends the worker a small copy of a large photo', async () => {
+  const sent: number[] = [];
+  const original = Worker.prototype.postMessage;
+  Worker.prototype.postMessage = function (this: Worker, ...args: unknown[]) {
+    const { photo } = args[0] as { photo: ImageBitmap | null };
+    if (photo) sent.push(Math.max(photo.width, photo.height));
+    return (original as (...a: unknown[]) => void).apply(this, args);
+  } as typeof original;
+  const reader = new ClassicReader();
+  try {
+    const { photoSize } = await reader.read(await photo({ ...empty, width: 5000, height: 3000 }));
+    expect(photoSize).toEqual({ width: 5000, height: 3000 });
+    expect(sent).toEqual([2048]);
+  } finally {
+    Worker.prototype.postMessage = original;
+    reader.dispose();
+  }
+});
+
 /** Adds an EXIF block saying "turn a quarter clockwise to view". */
 function withOrientation6(jpeg: Uint8Array): Uint8Array {
   const exif = [

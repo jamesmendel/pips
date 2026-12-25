@@ -2,6 +2,23 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import type { ScanResult, TileReader } from '../reader/types';
 import { cameraProblem, openCamera, type Camera } from './camera';
 
+/** Plenty for reading and checking, while a full-size phone photo can take 200 MB. */
+const LONGEST_SIDE = 3072;
+
+async function fitPhoto(photo: ImageBitmap): Promise<ImageBitmap> {
+  const shrink = LONGEST_SIDE / Math.max(photo.width, photo.height);
+  if (shrink >= 1) return photo;
+  try {
+    return await createImageBitmap(photo, {
+      resizeWidth: Math.round(photo.width * shrink),
+      resizeHeight: Math.round(photo.height * shrink),
+      resizeQuality: 'high',
+    });
+  } finally {
+    photo.close();
+  }
+}
+
 interface Props {
   name: string;
   reader: TileReader;
@@ -70,7 +87,7 @@ export function Scan({ name, reader, onResult, onType, onCancel }: Props) {
     let photo: ImageBitmap | null = null;
     let message = ifNoPhoto;
     try {
-      photo = await take();
+      photo = await fitPhoto(await take());
       message = 'The photo could not be read. Try another one, or type the score.';
       const result = await reader.read(photo);
       if (alive.current) return onResult(photo, result);

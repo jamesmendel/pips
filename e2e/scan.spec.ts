@@ -14,6 +14,7 @@ test('shows the tally, and saves nothing until told to', async ({ page }) => {
   await expect(save(page, 'Save 42 (1 unchecked)')).toBeVisible();
   await page.goBack();
   await expect(page.getByRole('button', { name: "Scan Ana's tiles" })).toBeVisible();
+  await page.waitForTimeout(450); // A person takes a moment; a faster tap here counts as a double tap.
   await scanFor(page, 'Ana');
   await save(page, 'Save 42 (1 unchecked)').click();
   await expect(page.getByRole('button', { name: "Change Ana's score, 42" })).toBeVisible();

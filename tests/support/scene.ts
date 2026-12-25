@@ -31,6 +31,8 @@ export interface Scene {
   /** Sensor noise, standard deviation in grey levels. */
   noise?: number;
   seed?: number;
+  /** Soft white reflections: radius in pixels, strength 0-1. */
+  glare?: { x: number; y: number; r: number; strength: number }[];
   /** Replaces the usual pip colour, by value. */
   pipColours?: Record<number, string>;
 }
@@ -145,6 +147,15 @@ function strayBarsSvg(scene: Scene, next: () => number): string {
   return bars.join('');
 }
 
+const glareSvg = ({ glare = [] }: Scene) =>
+  glare
+    .map(
+      ({ x, y, r, strength }, i) => `<radialGradient id="glare${i}">
+      <stop offset="0" stop-color="#fff" stop-opacity="${strength}"/><stop offset="0.6" stop-color="#fff" stop-opacity="${strength}"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient><circle cx="${x}" cy="${y}" r="${r}" fill="url(#glare${i})"/>`,
+    )
+    .join('');
+
 /** The scene as an SVG drawing, before the camera's tilt, blur, colour and noise. */
 export function sceneSvg(scene: Scene): string {
   const { width, height } = scene;
@@ -153,7 +164,7 @@ export function sceneSvg(scene: Scene): string {
     <defs><linearGradient id="dim" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="${scene.lightFalloff ?? 0}"/>
     </linearGradient></defs>
-    ${surfaceSvg(scene, next)}${strayBarsSvg(scene, next)}${scene.tiles.map((t) => tileSvg(t, scene)).join('')}
+    ${surfaceSvg(scene, next)}${strayBarsSvg(scene, next)}${scene.tiles.map((t) => tileSvg(t, scene)).join('')}${glareSvg(scene)}
     <rect width="${width}" height="${height}" fill="url(#dim)"/></svg>`;
 }
 
