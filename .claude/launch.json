@@ -1,0 +1,24 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "pipcounter",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": [
+        "-c",
+        ". ~/.nvm/nvm.sh && npm run build && npm run preview -- --port 4173 --strictPort"
+      ],
+      "port": 4173
+    },
+    {
+      "name": "pipcounter-phone",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": [
+        "-c",
+        ". ~/.nvm/nvm.sh && npm run phone"
+      ],
+      "port": 4443,
+      "url": "https://localhost:4443"
+    }
+  ]
+}

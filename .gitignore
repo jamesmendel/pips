@@ -9,3 +9,4 @@ playwright-report/
 __screenshots__/
 .superpowers/
 *.local
+.cert/
