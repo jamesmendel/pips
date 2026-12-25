@@ -109,6 +109,12 @@ button.player-tile:active { transform: scale(0.985); }
 .masthead .domino { width: 92px; }
 
 /* Setup */
+/* Straight on the felt, so the new game keeps the attention. */
+.last-game { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 8px; color: #dcebe4; }
+.last-game div { min-width: 0; }
+.last-game h2 { font-size: 1rem; line-height: 1.25; font-weight: 600; }
+.last-game p { font-size: var(--small); overflow-wrap: anywhere; }
+.last-game .button { flex: none; width: auto; min-height: 44px; padding: 8px 16px; }
 .names { display: grid; gap: 8px; }
 .name-row { display: flex; gap: 8px; }
 .name-row input, .points {

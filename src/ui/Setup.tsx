@@ -51,13 +51,11 @@ export function Setup({ saved, unreadable, onStart, onResume }: Props) {
         </p>
       )}
 
-      {saved && (
-        <section class="sheet resume">
-          <h2>{inProgress ? `Round ${saved.round + 1} is waiting` : 'Your last game'}</h2>
+      {saved && inProgress && (
+        <section class="sheet">
+          <h2>{`Round ${saved.round + 1} is waiting`}</h2>
           <p>{listNames(saved.players)}</p>
-          <button type="button" class="button main" onClick={onResume}>
-            {inProgress ? 'Resume game' : 'See the scores'}
-          </button>
+          <button type="button" class="button main" onClick={onResume}>Resume game</button>
         </section>
       )}
 
@@ -120,6 +118,16 @@ export function Setup({ saved, unreadable, onStart, onResume }: Props) {
         {problem && <p class="notice" role="alert">{problem}</p>}
         <button type="submit" class={`button ${inProgress ? 'quiet' : 'main'}`}>Start game</button>
       </form>
+
+      {saved && !inProgress && (
+        <section class="last-game">
+          <div>
+            <h2>Your last game</h2>
+            <p>{listNames(saved.players)}</p>
+          </div>
+          <button type="button" class="button on-felt" onClick={onResume}>See the scores</button>
+        </section>
+      )}
 
       {replacement && saved && (
         <Confirm

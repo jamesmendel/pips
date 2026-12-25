@@ -1,4 +1,4 @@
-import { useState } from 'preact/hooks';
+import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { hasPlayed, pointsFor, type Game, type Score } from '../game/rules';
 
 interface Props {
@@ -17,6 +17,9 @@ export function TypeScore({ game, round, player, onSave, onCancel }: Props) {
   const [text, setText] = useState(hasPlayed(current) ? String(pointsFor(current, game.doubleBlank)) : '');
   const points = /^\d+$/.test(text.trim()) ? Number(text) : NaN;
   const valid = points <= MOST;
+  const box = useRef<HTMLInputElement>(null);
+  // Not useEffect: phones only open the keyboard if focus moves right after the tap.
+  useLayoutEffect(() => box.current!.focus({ preventScroll: true }), []);
 
   return (
     <main class="screen">
@@ -30,6 +33,7 @@ export function TypeScore({ game, round, player, onSave, onCancel }: Props) {
       >
         <label class="points-label" for="points">Points</label>
         <input
+          ref={box}
           id="points"
           class="points"
           inputMode="numeric"
