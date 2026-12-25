@@ -17,8 +17,8 @@ export default defineConfig({
         maximumFileSizeToCacheInBytes: 24 * 1024 * 1024,
       },
       manifest: {
-        name: 'Pipcounter',
-        short_name: 'Pipcounter',
+        name: 'Pips!',
+        short_name: 'Pips!',
         description: 'Keeps score in Mexican Train by reading the tiles left in each hand.',
         display: 'standalone',
         orientation: 'portrait',

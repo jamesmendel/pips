@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import {
-  advance, canAdvance, duplicateTiles, endGame, engineFor, newGame, pointsFor, setScore, standings,
-  type Score,
+  advance, canAdvance, clearScore, duplicateTiles, endGame, engineFor, newGame, pointsFor, setScore, standings,
+  type Game, type Score,
 } from './rules';
 
 const g = () => newGame(['Ana', 'Ben'], 0);
@@ -49,8 +49,8 @@ test('ties share the lead', () => {
 test('lowest total leads', () => {
   const x = setScore(setScore(g(), 0, 0, { kind: 'typed', points: 30 }), 0, 1, { kind: 'typed', points: 4 });
   expect(standings(x)).toEqual([
-    { player: 1, total: 4, leading: true },
-    { player: 0, total: 30, leading: false },
+    { player: 1, total: 4, missed: 0, added: 0, leading: true },
+    { player: 0, total: 30, missed: 0, added: 0, leading: false },
   ]);
 });
 test('editing an old round changes totals', () => {
@@ -66,4 +66,54 @@ test('finds duplicates in either orientation', () => {
   expect(duplicateTiles(x, 0, 1, [[1, 2], [2, 1]])).toEqual([{ tile: [2, 1], where: 'this-scan' }]);
   expect(duplicateTiles(x, 1, 1, [[4, 7]])).toEqual([]);
   expect(duplicateTiles(x, 0, 0, [[4, 7]])).toEqual([]);
+});
+
+/** One row per round: a number is points, 'x' a round sat out, null not entered. */
+const played = (names: string[], rows: (number | 'x' | null)[][]): Game => {
+  let game = newGame(names, 0);
+  rows.forEach((row, r) =>
+    row.forEach((v, p) => {
+      if (v !== null) game = setScore(game, r, p, v === 'x' ? { kind: 'skipped' } : { kind: 'typed', points: v });
+    }),
+  );
+  return { ...game, round: rows.length - 1 };
+};
+const of = (game: Game, player: number) => standings(game).find((s) => s.player === player)!;
+
+test('a missed round counts as the average of those who played it', () => {
+  const x = played(['Ana', 'Ben', 'Cy'], [[0, 10, 20], ['x', 11, 20], [5, 'x', 'x']]);
+  expect(of(x, 0)).toEqual({ player: 0, total: 21, missed: 1, added: 16, leading: true });
+  expect(of(x, 1)).toEqual({ player: 1, total: 26, missed: 1, added: 5, leading: false });
+  expect(of(x, 2)).toEqual({ player: 2, total: 45, missed: 1, added: 5, leading: false });
+});
+test('one lucky round and sitting out the rest does not beat playing well', () => {
+  const x = played(['Ana', 'Ben', 'Cy'], [[0, 5, 30], ['x', 2, 30], ['x', 2, 30], ['x', 2, 30]]);
+  expect(standings(x)[0]).toMatchObject({ player: 1, leading: true });
+});
+test('someone who never played cannot win or tie', () => {
+  const x = played(['Ana', 'Ben'], [['x', 10], ['x', 20]]);
+  expect(standings(x)).toEqual([
+    { player: 1, total: 30, missed: 0, added: 0, leading: true },
+    { player: 0, total: 30, missed: 2, added: 30, leading: false },
+  ]);
+});
+test('a score not entered yet is no missed round until the game ends', () => {
+  const x = played(['Ana', 'Ben'], [[10, 10], [null, 8]]);
+  expect(of(x, 0)).toMatchObject({ total: 10, missed: 0 });
+  expect(of(endGame(x), 0)).toMatchObject({ total: 18, missed: 1, added: 8 });
+});
+test('rounds nobody played count for nobody', () => {
+  const x = endGame(played(['Ana', 'Ben'], [[1, 2], ['x', 'x'], [null, null]]));
+  expect(standings(x).map((s) => [s.total, s.missed])).toEqual([[1, 0], [2, 0]]);
+});
+test('someone sitting out stays out in the next round until brought back', () => {
+  let x = advance(played(['Ana', 'Ben'], [['x', 4]]));
+  expect(x.round).toBe(1);
+  expect(x.scores[1]).toEqual([{ kind: 'skipped' }, null]);
+  x = clearScore(x, 1, 0);
+  expect(x.scores[1]).toEqual([null, null]);
+});
+test('a round needs somebody playing', () => {
+  expect(canAdvance(played(['Ana', 'Ben'], [['x', 'x']]))).toBe(false);
+  expect(canAdvance(played(['Ana', 'Ben'], [['x', 3]]))).toBe(true);
 });

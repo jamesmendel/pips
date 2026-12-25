@@ -3,7 +3,7 @@ import type { DetectedTile, HalfReading, ScanResult, TileReader } from './types'
 const half = (value: number, reasons: HalfReading['reasons'] = []): HalfReading => ({ value, reasons });
 
 /** Three tiles side by side: 7|4, 12|3 and a doubtful 10|6. */
-function defaultTiles(width: number, height: number): DetectedTile[] {
+function defaultTiles(width: number, height: number, markAll: boolean): DetectedTile[] {
   const pairs: [HalfReading, HalfReading][] = [
     [half(7), half(4)],
     [half(12), half(3)],
@@ -21,14 +21,14 @@ function defaultTiles(width: number, height: number): DetectedTile[] {
         { x: left, y: top + 2 * w },
       ],
       halves,
-      needsReview: halves.some((h) => h.reasons.length > 0),
+      needsReview: markAll || halves.some((h) => h.reasons.length > 0),
     };
   });
 }
 
 /**
  * A scripted reader for UI tests. It looks only at the middle pixel:
- * white means "no tiles", pure red means "the reader broke".
+ * white means "no tiles", pure red "the reader broke", pure blue "mark every tile".
  */
 export class FakeReader implements TileReader {
   readonly id = 'fake';
@@ -44,11 +44,12 @@ export class FakeReader implements TileReader {
     const { width, height } = photo;
     const [r, g, b] = middlePixel(photo);
     if (r > 250 && g < 5 && b < 5) throw new Error('The reader broke, as asked.');
+    const isBlue = r < 5 && g < 5 && b > 250;
     const isBlank = r > 250 && g > 250 && b > 250;
     return {
       readerId: this.id,
       photoSize: { width, height },
-      tiles: isBlank ? [] : (this.next ?? defaultTiles(width, height)),
+      tiles: isBlank ? [] : (this.next ?? defaultTiles(width, height, isBlue)),
       elapsedMs: 0,
     };
   }

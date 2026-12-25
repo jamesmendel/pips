@@ -21,6 +21,11 @@ test('a saved game comes back unchanged', () => {
   expect(saveGame(game)).toBe(true);
   expect(loadGame()).toEqual({ status: 'ok', game });
 });
+test('a round sat out comes back unchanged', () => {
+  const away = setScore(game, 0, 1, { kind: 'skipped' });
+  saveGame(away);
+  expect(loadGame()).toEqual({ status: 'ok', game: away });
+});
 test('damaged or foreign saves are unreadable', () => {
   const broken = [
     '{oops', 'null', '[]', JSON.stringify({ ...game, version: 2 }), JSON.stringify({ ...game, players: ['Ana'] }),

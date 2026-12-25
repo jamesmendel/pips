@@ -32,20 +32,50 @@ interface Props {
   onType(): void;
 }
 
+type Item = CheckTile & { id: number };
+
+/** The tiles being gone through, and the one in view. `marked` lists only those that needed checking. */
+interface Review {
+  ids: number[];
+  at: number;
+  marked: boolean;
+}
+
 export function Check({ game, round, player, photo, initial, onSave, onRetake, onType }: Props) {
-  const [tiles, setTiles] = useState(initial);
-  const [editing, setEditing] = useState<number | 'new' | null>(null);
+  const [tiles, setTiles] = useState<Item[]>(() => initial.map((t, id) => ({ ...t, id })));
+  const nextId = useRef(initial.length);
+  const [adding, setAdding] = useState(false);
+  const [review, setReview] = useState<Review | null>(null);
   const values = tiles.map((t) => t.tile);
   const total = pointsFor({ kind: 'tiles', tiles: values }, game.doubleBlank);
   const unchecked = tiles.filter((t) => !t.checked).length;
   const duplicates = duplicateTiles(game, round, player, values);
-  const edited = typeof editing === 'number' ? tiles[editing] : null;
+  const inView = review && tiles.find((t) => t.id === review.ids[review.at])!;
+
+  const open = (id: number) => {
+    const marked = !tiles.find((t) => t.id === id)!.checked;
+    const ids = tiles.filter((t) => !marked || !t.checked).map((t) => t.id);
+    setReview({ ids, at: ids.indexOf(id), marked });
+  };
+  const correct = (id: number, tile: Tile) => tiles.map((t) => (t.id === id ? { ...t, tile, checked: true } : t));
+  /** Moves to the next tile still to be checked, starting again from the first, or closes. */
+  const carryOn = (left: Item[], { ids, marked }: Review, from: number) => {
+    const isLeft = (id: number) => left.some((t) => t.id === id && !t.checked);
+    const next = [...ids.slice(from), ...ids.slice(0, from)].find(isLeft);
+    setTiles(left);
+    setReview(marked && next !== undefined ? { ids, at: ids.indexOf(next), marked } : null);
+  };
 
   return (
     <main class="screen">
       <h1>{`${game.players[player]}'s tiles, round ${round + 1}`}</h1>
-      {photo && <Photo photo={photo} tiles={tiles} onPick={setEditing} />}
+      {photo && <Photo photo={photo} tiles={tiles} onPick={(i) => open(tiles[i].id)} />}
 
+      {unchecked > 0 && (
+        <button type="button" class="button main" onClick={() => open(tiles.find((t) => !t.checked)!.id)}>
+          {unchecked === 1 ? 'Check the marked tile' : `Check ${unchecked} marked tiles`}
+        </button>
+      )}
       {tiles.length === 0 ? (
         <section class="sheet">
           <h2>No tiles found</h2>
@@ -54,13 +84,13 @@ export function Check({ game, round, player, photo, initial, onSave, onRetake, o
         </section>
       ) : (
         <ul class="hand">
-          {tiles.map((t, i) => (
-            <li key={i}>
+          {tiles.map((t) => (
+            <li key={t.id}>
               <button
                 type="button"
                 class={t.checked ? '' : 'doubtful'}
                 aria-label={`Tile ${t.tile[0]} and ${t.tile[1]}${t.checked ? '' : ', please check'}`}
-                onClick={() => setEditing(i)}
+                onClick={() => open(t.id)}
               >
                 <Domino tile={t.tile} />
                 <span>{t.checked ? '' : '! '}{t.tile[0]} + {t.tile[1]}</span>
@@ -80,33 +110,47 @@ export function Check({ game, round, player, photo, initial, onSave, onRetake, o
 
       <div class="save-bar">
         {tiles.length > 0 && (
-          <button type="button" class="button main" onClick={() => onSave({ kind: 'tiles', tiles: values })}>
+          <button type="button" class={`button ${unchecked ? 'on-felt' : 'main'}`} onClick={() => onSave({ kind: 'tiles', tiles: values })}>
             {`Save ${total}${unchecked ? ` (${unchecked} unchecked)` : ''}`}
           </button>
         )}
         <div class="pair">
           <button type="button" class="button on-felt" onClick={onRetake}>Retake</button>
-          <button type="button" class="button on-felt" onClick={() => setEditing('new')}>Add tile</button>
+          <button type="button" class="button on-felt" onClick={() => setAdding(true)}>Add tile</button>
         </div>
       </div>
 
-      {editing !== null && (
+      {adding && (
         <TileEditor
-          tile={edited}
+          id="new"
+          tile={null}
           photo={photo}
           onSave={(tile) => {
-            setTiles(
-              edited
-                ? tiles.map((t) => (t === edited ? { ...t, tile, checked: true } : t))
-                : [...tiles, { tile, reasons: [], checked: true }],
-            );
-            setEditing(null);
+            setTiles([...tiles, { id: nextId.current++, tile, reasons: [], checked: true }]);
+            setAdding(false);
           }}
-          onRemove={() => {
-            setTiles(tiles.filter((t) => t !== edited));
-            setEditing(null);
+          onClose={() => setAdding(false)}
+        />
+      )}
+      {review && inView && (
+        <TileEditor
+          id={inView.id}
+          tile={inView}
+          photo={photo}
+          place={{ at: review.at, of: review.ids.length, marked: review.marked }}
+          onSave={(tile) => carryOn(correct(inView.id, tile), review, review.at + 1)}
+          onRemove={() =>
+            carryOn(
+              tiles.filter((t) => t !== inView),
+              { ...review, ids: review.ids.filter((id) => id !== inView.id) },
+              review.at,
+            )
+          }
+          onStep={(by, changed) => {
+            if (changed) setTiles(correct(inView.id, changed));
+            setReview({ ...review, at: review.at + by });
           }}
-          onClose={() => setEditing(null)}
+          onClose={() => setReview(null)}
         />
       )}
     </main>

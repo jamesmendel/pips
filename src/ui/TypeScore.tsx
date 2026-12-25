@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks';
-import { pointsFor, type Game, type Score } from '../game/rules';
+import { hasPlayed, pointsFor, type Game, type Score } from '../game/rules';
 
 interface Props {
   game: Game;
@@ -14,7 +14,7 @@ const MOST = 1142;
 
 export function TypeScore({ game, round, player, onSave, onCancel }: Props) {
   const current = game.scores[round][player];
-  const [text, setText] = useState(current ? String(pointsFor(current, game.doubleBlank)) : '');
+  const [text, setText] = useState(hasPlayed(current) ? String(pointsFor(current, game.doubleBlank)) : '');
   const points = /^\d+$/.test(text.trim()) ? Number(text) : NaN;
   const valid = points <= MOST;
 
@@ -40,6 +40,9 @@ export function TypeScore({ game, round, player, onSave, onCancel }: Props) {
         />
         <p>{`Left in hand at the end of round ${round + 1}.`}</p>
         <button type="submit" class="button main" disabled={!valid}>{valid ? `Save ${points}` : 'Save'}</button>
+        {current?.kind !== 'skipped' && (
+          <button type="button" class="button quiet" onClick={() => onSave({ kind: 'skipped' })}>Sat out this round</button>
+        )}
         <button type="button" class="button quiet" onClick={onCancel}>Cancel</button>
       </form>
     </main>

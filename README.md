@@ -1,4 +1,4 @@
-# Pipcounter
+# Pips!
 
 Keeps score in Mexican Train. At the end of a round, the scorekeeper photographs
 each player's leftover tiles; the app reads them, shows what it saw, and adds
@@ -27,7 +27,7 @@ that folder. Phones only allow camera access over HTTPS.
 `npm run phone` serves it over HTTPS to phones on the same Wi-Fi, with a certificate
 made on your computer (the phone will warn about it).
 
-Every push to `main` is tested, built and published by `.github/workflows/publish.yml`.
+Every push to `main` is published. [docs/deploying.md](docs/deploying.md) has the steps.
 
 ## Test it
 
@@ -36,6 +36,7 @@ Every push to `main` is tested, built and published by `.github/workflows/publis
 | `npm test` | Scoring, storage, and the tile reader on drawn photos |
 | `npm run test:browser` | The tile reader inside Chromium and WebKit |
 | `npm run e2e` | Whole games at phone size, scanning, and offline use |
+| `npm run check` | All of the above, one after another |
 | `npm run evaluate -- photos/tuning` | Accuracy on real photos; see [photos/README.md](photos/README.md) |
 
 The browser tests need Playwright's browsers: `npx playwright install chromium webkit`.

@@ -10,13 +10,19 @@ export async function startGame(page: Page, names = ['Ana', 'Ben']) {
   await expect(page.getByRole('heading', { name: 'Round 1 of 13' })).toBeVisible();
 }
 
+/** Opens a player's row and picks one of the ways to score. */
+export async function choose(page: Page, name: string, option: string) {
+  await page.getByRole('button', { name: `Options for ${name}` }).click();
+  await page.getByRole('group', { name: `Options for ${name}` }).getByRole('button', { name: option }).click();
+}
+
 export async function typeScore(page: Page, name: string, points: number) {
-  await page.getByRole('button', { name: `Type a score for ${name}` }).click();
+  await choose(page, name, 'Type score');
   await page.getByLabel('Points').fill(String(points));
   await page.getByRole('button', { name: `Save ${points}`, exact: true }).click();
 }
 
-/** The scripted reader sees three tiles in brown, none in white, and breaks on red. */
+/** The scripted reader sees three tiles in brown, marks all of them in blue, finds none in white, and breaks on red. */
 export async function photo(page: Page, colour = '#7a5230') {
   const data = await page.evaluate((fill) => {
     const canvas = document.createElement('canvas');

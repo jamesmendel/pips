@@ -225,3 +225,67 @@ test('tapping a tile on the photo opens it with a close-up', async ({ page }) =>
   const closeup = await page.getByRole('img', { name: 'This tile in the photo' }).screenshot();
   expect(await covered(closeup, 0.5, 0.5)).toBe(0); // all table, drawn from the right place
 });
+
+test.describe('several doubtful tiles', () => {
+  // The scripted reader marks one tile; on blue it marks all three.
+  test.beforeEach(async ({ page }) => {
+    await startGame(page);
+    await scanFor(page, 'Ana', '#0000ff');
+  });
+  const dialog = (page: Page) => page.getByRole('dialog', { name: 'Check tile' });
+  const step = (page: Page, name: string) => dialog(page).getByRole('button', { name, exact: true });
+  const beat = (page: Page) => page.waitForTimeout(450); // Longer than a double tap.
+
+  test('accepting one brings up the next, and the last one closes', async ({ page }) => {
+    await page.getByRole('button', { name: 'Check 3 marked tiles' }).click();
+    await expect(step(page, 'Looks right')).toBeFocused();
+    for (const n of [1, 2, 3]) {
+      await expect(dialog(page).getByText(`${n} of 3 to check`)).toBeVisible();
+      await beat(page);
+      await step(page, 'Looks right').click();
+    }
+    await expect(dialog(page)).toHaveCount(0);
+    await expect(save(page, 'Save 42')).toBeVisible();
+  });
+
+  test('arrows move both ways and keep a correction', async ({ page }) => {
+    await page.getByRole('button', { name: 'Check 3 marked tiles' }).click();
+    await expect(step(page, 'Previous tile')).toBeDisabled();
+    await dialog(page).getByRole('group', { name: 'First number' }).getByRole('button', { name: '8', exact: true }).click();
+    await step(page, 'Next tile').click();
+    await expect(dialog(page).getByText('2 of 3 to check')).toBeVisible();
+    await page.keyboard.press('ArrowRight');
+    await expect(dialog(page).getByText('3 of 3 to check')).toBeVisible();
+    await expect(step(page, 'Next tile')).toBeDisabled();
+    await page.keyboard.press('ArrowLeft');
+    await page.keyboard.press('ArrowLeft');
+    await expect(dialog(page).getByText('1 of 3 to check')).toBeVisible();
+    await step(page, 'Close').click();
+    await expect(save(page, 'Save 43 (2 unchecked)')).toBeVisible();
+  });
+
+  test('skipped tiles come round again', async ({ page }) => {
+    await page.getByRole('button', { name: 'Check 3 marked tiles' }).click();
+    await step(page, 'Next tile').click();
+    await step(page, 'Looks right').click();
+    await expect(dialog(page).getByText('3 of 3 to check')).toBeVisible();
+    await beat(page);
+    await step(page, 'Looks right').click();
+    await expect(dialog(page).getByText('1 of 3 to check')).toBeVisible();
+  });
+
+  test('removing one moves on', async ({ page }) => {
+    await page.getByRole('button', { name: 'Check 3 marked tiles' }).click();
+    await step(page, 'Remove tile').click();
+    await expect(dialog(page).getByText('1 of 2 to check')).toBeVisible();
+  });
+});
+
+test('arrows from an ordinary tile go through the whole hand', async ({ page }) => {
+  await startGame(page);
+  await scanFor(page, 'Ana');
+  await tile(page, 'Tile 7 and 4').click();
+  await expect(page.getByText('Tile 1 of 3')).toBeVisible();
+  await page.getByRole('button', { name: 'Next tile' }).click();
+  await expect(page.getByText('Tile 2 of 3')).toBeVisible();
+});

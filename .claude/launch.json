@@ -2,7 +2,7 @@
   "version": "0.0.1",
   "configurations": [
     {
-      "name": "pipcounter",
+      "name": "pips",
       "runtimeExecutable": "bash",
       "runtimeArgs": [
         "-c",
@@ -11,7 +11,7 @@
       "port": 4173
     },
     {
-      "name": "pipcounter-phone",
+      "name": "pips-phone",
       "runtimeExecutable": "bash",
       "runtimeArgs": [
         "-c",

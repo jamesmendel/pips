@@ -1,4 +1,4 @@
-import { useState } from 'preact/hooks';
+import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { MAX_PLAYERS, MIN_PLAYERS, newGame, type DoubleBlank, type Game } from '../game/rules';
 import { Confirm } from './Confirm';
 import { Domino } from './Domino';
@@ -16,6 +16,13 @@ export function Setup({ saved, unreadable, onStart, onResume }: Props) {
   const [doubleBlank, setDoubleBlank] = useState<DoubleBlank>(0);
   const [problem, setProblem] = useState('');
   const [replacement, setReplacement] = useState<Game | null>(null);
+  const form = useRef<HTMLFormElement>(null);
+  const added = useRef(false);
+  // Not useEffect: phones only open the keyboard if focus moves right after the tap.
+  useLayoutEffect(() => {
+    if (added.current) form.current!.querySelector<HTMLInputElement>(`#player-${names.length - 1}`)!.focus();
+    added.current = false;
+  }, [names.length]);
   const inProgress = saved !== null && !saved.finished;
 
   const start = (event: Event) => {
@@ -34,7 +41,7 @@ export function Setup({ saved, unreadable, onStart, onResume }: Props) {
     <main class="screen">
       <header class="masthead">
         <Domino tile={[12, 10]} />
-        <h1>Pipcounter</h1>
+        <h1>Pips!</h1>
       </header>
 
       {unreadable && (
@@ -53,7 +60,7 @@ export function Setup({ saved, unreadable, onStart, onResume }: Props) {
         </section>
       )}
 
-      <form class="sheet" onSubmit={start} noValidate>
+      <form ref={form} class="sheet" onSubmit={start} noValidate>
         <h2>{saved ? 'Start a new game' : 'Who is playing?'}</h2>
         {names.map((name, i) => (
           <div class="name-row" key={i}>
@@ -80,7 +87,16 @@ export function Setup({ saved, unreadable, onStart, onResume }: Props) {
           </div>
         ))}
         {names.length < MAX_PLAYERS && (
-          <button type="button" class="button quiet" onClick={() => setNames([...names, ''])}>Add player</button>
+          <button
+            type="button"
+            class="button quiet"
+            onClick={() => {
+              added.current = true;
+              setNames([...names, '']);
+            }}
+          >
+            Add player
+          </button>
         )}
 
         <fieldset>

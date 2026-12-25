@@ -123,7 +123,7 @@ export function App() {
           game={game}
           onScan={(player) => go({ at: 'scan', round, player })}
           onType={(player) => go({ at: 'type', round, player })}
-          onOut={(player) => update(setScore(game, round, player, { kind: 'out' }))}
+          onSet={(player, score) => update(setScore(game, round, player, score))}
           onOpenTiles={(player) => go({ at: 'check', round, player })}
           onNext={() => update(advance(game))}
           onScores={() => go({ at: 'scores' })}

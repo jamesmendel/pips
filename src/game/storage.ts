@@ -1,5 +1,6 @@
 import { MAX_PLAYERS, MIN_PLAYERS, ROUNDS, type Game, type Score } from './rules';
 
+/** The app's first name. Changing it would lose games in progress. */
 const KEY = 'pipcounter.game';
 
 export type Loaded = { status: 'none' } | { status: 'ok'; game: Game } | { status: 'unreadable' };
@@ -35,7 +36,7 @@ const isWhole = (v: unknown, max: number) => Number.isInteger(v) && (v as number
 function isScore(v: unknown): v is Score {
   if (typeof v !== 'object' || v === null) return false;
   const s = v as Record<string, unknown>;
-  if (s.kind === 'out') return true;
+  if (s.kind === 'out' || s.kind === 'skipped') return true;
   if (s.kind === 'typed') return isWhole(s.points, Number.MAX_SAFE_INTEGER);
   return (
     s.kind === 'tiles' &&

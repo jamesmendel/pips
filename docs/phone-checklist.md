@@ -5,9 +5,11 @@ the things only a phone can show.
 
 ## Getting it onto the phone
 
-The camera needs HTTPS. Build with `npm run build`, then either:
+The camera needs HTTPS.
 
-- **Any phone:** put the `dist` folder on a static host that gives an HTTPS address.
+- **The published version:** open https://jamesmendel.com/pips/.
+- **Changes not published yet:** run `npm run phone` and open `https://<this computer's address>:4443`
+  on the same Wi-Fi. The phone warns about the certificate, and offline use won't work.
 - **Android, by USB:** run `npm run build && npm run preview`, open
   `chrome://inspect/#devices` in Chrome on the computer, forward port 4173, and
   open `http://localhost:4173` on the phone. No hosting needed.

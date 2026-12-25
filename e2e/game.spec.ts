@@ -1,12 +1,12 @@
 import { expect, test } from '@playwright/test';
-import { startGame, typeScore } from './helpers';
+import { choose, startGame, typeScore } from './helpers';
 
 test('plays 13 rounds to a winner', async ({ page }) => {
   await startGame(page);
   for (let round = 1; round <= 13; round++) {
     await expect(page.getByRole('heading', { name: `Round ${round} of 13` })).toBeVisible();
     await expect(page.getByRole('img', { name: `Engine: double ${13 - round}` })).toBeVisible();
-    await page.getByRole('button', { name: 'Ana went out' }).click();
+    await choose(page, 'Ana', 'Empty hand');
     await typeScore(page, 'Ben', round);
     await page.getByRole('button', { name: round < 13 ? 'Next round' : 'Finish game' }).click();
   }
@@ -18,7 +18,7 @@ test('the next round waits for every score', async ({ page }) => {
   await startGame(page);
   const next = page.getByRole('button', { name: 'Next round' });
   await expect(next).toBeDisabled();
-  await page.getByRole('button', { name: 'Ana went out' }).click();
+  await choose(page, 'Ana', 'Empty hand');
   await expect(next).toBeDisabled();
   await typeScore(page, 'Ben', 12);
   await expect(next).toBeEnabled();
@@ -27,7 +27,7 @@ test('the next round waits for every score', async ({ page }) => {
 test('survives a reload', async ({ page }) => {
   await startGame(page);
   for (const points of [10, 20]) {
-    await page.getByRole('button', { name: 'Ana went out' }).click();
+    await choose(page, 'Ana', 'Empty hand');
     await typeScore(page, 'Ben', points);
     await page.getByRole('button', { name: 'Next round' }).click();
   }
@@ -97,7 +97,7 @@ test('can end early, and ties share the win', async ({ page }) => {
 
 test('the phone back button returns to the round', async ({ page }) => {
   await startGame(page);
-  await page.getByRole('button', { name: 'Type a score for Ana' }).click();
+  await choose(page, 'Ana', 'Type score');
   await expect(page.getByLabel('Points')).toBeVisible();
   await page.goBack();
   await expect(page.getByRole('heading', { name: 'Round 1 of 13' })).toBeVisible();
@@ -129,4 +129,61 @@ test('fits a 320 px screen without sideways scrolling', async ({ page }) => {
   expect(await fits()).toBe(true);
   await page.getByRole('button', { name: 'Scores' }).click();
   expect(await fits()).toBe(true);
+});
+
+test('shows one player\'s options at a time', async ({ page }) => {
+  await startGame(page, ['Ana', 'Ben', 'Cy']);
+  await expect(page.getByRole('button', { name: 'Type score' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Options for Ana' }).click();
+  await expect(page.getByRole('button', { name: 'Type score' })).toHaveCount(1);
+  await page.getByRole('button', { name: 'Options for Cy' }).click();
+  await expect(page.getByRole('group', { name: 'Options for Ana' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Type score' })).toHaveCount(1);
+  await page.getByRole('button', { name: 'Options for Cy' }).click();
+  await expect(page.getByRole('button', { name: 'Type score' })).toHaveCount(0);
+});
+
+test('a player can sit out, stay out, and be brought back', async ({ page }) => {
+  await startGame(page);
+  await choose(page, 'Ana', 'Sitting out');
+  await typeScore(page, 'Ben', 12);
+  await page.getByRole('button', { name: 'Next round' }).click();
+  const out = page.getByRole('button', { name: 'Change Ana, sitting out' });
+  await out.click();
+  await page.getByRole('button', { name: 'Bring back' }).click();
+  await expect(page.getByRole('button', { name: "Scan Ana's tiles" })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Next round' })).toBeDisabled();
+});
+
+test('an empty hand can be undone', async ({ page }) => {
+  await startGame(page);
+  await choose(page, 'Ana', 'Empty hand');
+  await page.getByRole('button', { name: "Change Ana's score, 0" }).click();
+  await page.getByRole('button', { name: 'Clear score' }).click();
+  await expect(page.getByRole('button', { name: "Scan Ana's tiles" })).toBeVisible();
+});
+
+test('final scores explain missed rounds, and old ones can be marked', async ({ page }) => {
+  await startGame(page, ['Ana', 'Ben', 'Cy']);
+  await choose(page, 'Ana', 'Empty hand');
+  await typeScore(page, 'Ben', 10);
+  await typeScore(page, 'Cy', 21);
+  await page.getByRole('button', { name: 'Scores' }).click();
+  await page.getByRole('button', { name: 'Ana, round 1: 0' }).click();
+  await page.getByRole('button', { name: 'Sat out this round' }).click();
+  await expect(page.getByTestId('total-Ana')).toHaveText('16');
+  await expect(page.getByText('16 added for 1 missed round')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Ana, round 1: sat out, counted as 16' })).toBeVisible();
+  await page.getByRole('button', { name: 'End game' }).click();
+  await page.getByRole('button', { name: 'End it now' }).click();
+  await expect(page.getByRole('heading', { name: 'Ben wins' })).toBeVisible();
+});
+
+test('a new player\'s name can be typed straight away', async ({ page }) => {
+  await page.goto('/');
+  await expect(page).toHaveTitle('Pips!');
+  await page.getByRole('button', { name: 'Add player' }).click();
+  await expect(page.getByLabel('Player 3', { exact: true })).toBeFocused();
+  await page.keyboard.type('Cy');
+  await expect(page.getByLabel('Player 3', { exact: true })).toHaveValue('Cy');
 });

@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks';
-import { engineFor, pointsFor, standings, type Game } from '../game/rules';
+import { engineFor, hasPlayed, isMissed, pointsFor, roundAverage, standings, type Game } from '../game/rules';
 import { Confirm } from './Confirm';
 import { listNames } from './words';
 
@@ -22,11 +22,12 @@ export function Scoreboard({ game, onEdit, onBack, onEnd, onNewGame }: Props) {
     <main class="screen">
       <h1>{game.finished ? result : 'Scores'}</h1>
       <ol class="players standings">
-        {table.map(({ player, total, leading }) => (
+        {table.map(({ player, total, missed, added, leading }) => (
           <li class={`player-tile ${leading ? 'leading' : ''}`} key={player}>
             <span class="player-name">
               {game.players[player]}
               {leading && played.length > 0 && <small>{game.finished ? 'lowest total' : 'in the lead'}</small>}
+              {missed > 0 && <small>{`${added} added for ${missed} missed round${missed > 1 ? 's' : ''}`}</small>}
             </span>
             <span class="bar" />
             <strong class="total" data-testid={`total-${game.players[player]}`}>{total}</strong>
@@ -37,7 +38,11 @@ export function Scoreboard({ game, onEdit, onBack, onEnd, onNewGame }: Props) {
       {played.length > 0 && (
         <section class="sheet">
           <h2>Round by round</h2>
-          <p>Tap a score to change it.</p>
+          <p>
+            Tap a score to change it.
+            {table.some((s) => s.missed > 0) &&
+              ' A dash is a missed round. It counts as the average of the players who played that round.'}
+          </p>
           <div class="table-scroll" tabIndex={0} role="region" aria-label="Round by round scores">
             <table>
               <thead>
@@ -53,16 +58,18 @@ export function Scoreboard({ game, onEdit, onBack, onEnd, onNewGame }: Props) {
                   <tr key={round}>
                     <th scope="row">{engineFor(round)}</th>
                     {row.map((score, player) => {
-                      const points = score && pointsFor(score, game.doubleBlank);
+                      const missed = isMissed(game, round, player);
+                      const points = hasPlayed(score) ? pointsFor(score, game.doubleBlank) : null;
+                      const meaning = missed ? `sat out, counted as ${roundAverage(game, round) ?? 0}` : points;
                       return (
                         <td key={player}>
-                          {score && (
+                          {(score || missed) && (
                             <button
                               type="button"
-                              aria-label={`${game.players[player]}, round ${round + 1}: ${points}`}
+                              aria-label={`${game.players[player]}, round ${round + 1}: ${meaning}`}
                               onClick={() => onEdit(round, player)}
                             >
-                              {points}
+                              {missed ? '–' : points}
                             </button>
                           )}
                         </td>

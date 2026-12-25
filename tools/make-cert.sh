@@ -14,7 +14,7 @@ done
 if [ "$(cat .cert/names 2>/dev/null)" != "$names" ] ||
   ! openssl x509 -checkend 86400 -noout -in .cert/cert.pem >/dev/null 2>&1; then
   (umask 077 && openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -noenc -days 90 \
-    -subj "/CN=Pipcounter on this computer" -addext "subjectAltName=$names" \
+    -subj "/CN=Pips on this computer" -addext "subjectAltName=$names" \
     -addext "extendedKeyUsage=serverAuth" -addext "basicConstraints=critical,CA:FALSE" \
     -keyout .cert/key.pem -out .cert/cert.pem 2>/dev/null)
   echo "$names" >.cert/names

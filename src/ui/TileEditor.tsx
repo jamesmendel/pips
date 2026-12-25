@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { Tile } from '../game/rules';
 import type { ReviewReason } from '../reader/types';
 import type { CheckTile } from './Check';
@@ -12,30 +12,67 @@ const REASONS: Record<ReviewReason, string> = {
 };
 
 interface Props {
+  /** Changes when a different tile comes into view. */
+  id: number | 'new';
   /** Null when adding a tile the scan missed. */
   tile: CheckTile | null;
   photo: ImageBitmap | null;
+  /** Where this tile comes among those being gone through. */
+  place?: { at: number; of: number; marked: boolean };
   onSave(tile: Tile): void;
-  onRemove(): void;
+  onRemove?(): void;
+  /** Moves without accepting the tile, but keeps a number that was changed. */
+  onStep?(by: -1 | 1, changed: Tile | null): void;
   onClose(): void;
 }
 
-export function TileEditor({ tile, photo, onSave, onRemove, onClose }: Props) {
+export function TileEditor(props: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const [[a, b], setValues] = useState<Tile>(tile?.tile ?? [0, 0]);
   useEffect(() => dialog.current?.showModal(), []);
-  const changed = tile !== null && (a !== tile.tile[0] || b !== tile.tile[1]);
-
   return (
     <dialog
       ref={dialog}
       class="confirm editor"
-      aria-label={tile ? 'Check tile' : 'Add tile'}
+      aria-label={props.tile ? 'Check tile' : 'Add tile'}
       onCancel={(e) => {
         e.preventDefault();
-        onClose();
+        props.onClose();
       }}
     >
+      <Editor key={props.id} {...props} />
+    </dialog>
+  );
+}
+
+function Editor({ tile, photo, place, onSave, onRemove, onStep, onClose }: Props) {
+  const accept = useRef<HTMLButtonElement>(null);
+  const [[a, b], setValues] = useState<Tile>(tile?.tile ?? [0, 0]);
+  const changed = tile !== null && (a !== tile.tile[0] || b !== tile.tile[1]);
+  const canStep = (by: -1 | 1) => place !== undefined && place.at + by >= 0 && place.at + by < place.of;
+  const step = (by: -1 | 1) => canStep(by) && onStep?.(by, changed ? [a, b] : null);
+
+  useEffect(() => accept.current?.focus({ preventScroll: true }), []);
+  // Not useEffect, which would miss a key pressed just after the last one.
+  useLayoutEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'ArrowLeft') step(-1);
+      if (e.key === 'ArrowRight') step(1);
+    };
+    addEventListener('keydown', onKey);
+    return () => removeEventListener('keydown', onKey);
+  });
+
+  return (
+    <>
+      {place && place.of > 1 && (
+        <div class="editor-steps">
+          <button type="button" aria-label="Previous tile" disabled={!canStep(-1)} onClick={() => step(-1)}>‹</button>
+          <p aria-live="polite">
+            {place.marked ? `${place.at + 1} of ${place.of} to check` : `Tile ${place.at + 1} of ${place.of}`}
+          </p>
+          <button type="button" aria-label="Next tile" disabled={!canStep(1)} onClick={() => step(1)}>›</button>
+        </div>
+      )}
       <div class="editor-views">
         {photo && tile?.corners && <Closeup photo={photo} corners={tile.corners} />}
         <Domino tile={[a, b]} upright />
@@ -43,14 +80,14 @@ export function TileEditor({ tile, photo, onSave, onRemove, onClose }: Props) {
       {tile && !tile.checked && tile.reasons.map((r) => <p class="reason" key={r}>{REASONS[r]}</p>)}
       <Numbers name="First number" value={a} onPick={(v) => setValues([v, b])} />
       <Numbers name="Second number" value={b} onPick={(v) => setValues([a, v])} />
-      <button type="button" class="button main" autofocus onClick={() => onSave([a, b])}>
+      <button ref={accept} type="button" class="button main" autofocus onClick={() => onSave([a, b])}>
         {!tile ? `Add ${a} and ${b}` : changed ? 'Save tile' : 'Looks right'}
       </button>
       <div class="editor-more">
         {tile && <button type="button" onClick={onRemove}>Remove tile</button>}
-        <button type="button" onClick={onClose}>Cancel</button>
+        <button type="button" onClick={onClose}>{tile ? 'Close' : 'Cancel'}</button>
       </div>
-    </dialog>
+    </>
   );
 }
 

@@ -1,5 +1,5 @@
 {
-  "name": "pipcounter",
+  "name": "pips",
   "private": true,
   "version": "0.1.0",
   "type": "module",
@@ -12,6 +12,8 @@
     "test": "vitest run --project unit",
     "test:browser": "vitest run --project browser",
     "e2e": "playwright test",
+    "check": "npm run typecheck && npm test && npm run test:browser && npm run e2e",
+    "check:live": "tsx tools/check-live.ts",
     "evaluate": "tsx tools/evaluate.ts"
   },
   "dependencies": {
